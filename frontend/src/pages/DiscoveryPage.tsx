@@ -10,13 +10,15 @@ export default function DiscoveryPage() {
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
   const [language, setLanguage] = useState('')
+  const [steamOnly, setSteamOnly] = useState(false)
   const search = nickname.trim().toLowerCase()
 
   const results = players.filter((player) =>
     player.nickname.toLowerCase().includes(search)
     && (!position || player.positions.includes(position))
     && (!region || player.region === region)
-    && (!language || player.language === language),
+    && (!language || player.language === language)
+    && (!steamOnly || player.steamUrl),
   )
 
   function resetFilters() {
@@ -24,6 +26,7 @@ export default function DiscoveryPage() {
     setPosition('')
     setRegion('')
     setLanguage('')
+    setSteamOnly(false)
   }
 
   return (
@@ -69,6 +72,10 @@ export default function DiscoveryPage() {
             </select>
           </label>
         </div>
+        <label className="mt-4 flex items-center gap-2 text-sm font-medium">
+          <input type="checkbox" checked={steamOnly} onChange={(event) => setSteamOnly(event.target.checked)} />
+          Только со Steam
+        </label>
       </fieldset>
 
       <section className="mt-8" aria-labelledby="results-heading">

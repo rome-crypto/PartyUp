@@ -5,6 +5,7 @@ import { languages, positions, regions } from '../shared/profileOptions'
 export type Profile = {
   nickname: string
   avatar: string
+  steamUrl: string
   age: number | null
   region: string
   bio: string
@@ -22,6 +23,7 @@ type Props = {
 }
 
 const fieldClass = 'mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
+const steamProfileLink = /^https:\/\/steamcommunity\.com\/(id\/[\w-]+|profiles\/\d{17})\/?(?:[?#][^\s]*)?$/i
 
 export default function ProfilePage({ profile, onSave }: Props) {
   const [error, setError] = useState('')
@@ -44,10 +46,15 @@ export default function ProfilePage({ profile, onSave }: Props) {
     const mmr = readField('mmr')
     const medal = readField('medal')
     const age = readField('age')
+    const steamUrl = readField('steamUrl')
     const selectedPositions = data.getAll('positions').map(String)
 
     if (!nickname) {
       setError('Введи никнейм.')
+      return
+    }
+    if (steamUrl && !steamProfileLink.test(steamUrl)) {
+      setError('Вставь ссылку на профиль Steam, которая начинается с https://steamcommunity.com/id/ или https://steamcommunity.com/profiles/.')
       return
     }
     if (!mmr && !medal) {
@@ -62,6 +69,7 @@ export default function ProfilePage({ profile, onSave }: Props) {
     onSave({
       nickname,
       avatar: readField('avatar'),
+      steamUrl,
       age: age === '' ? null : Number(age),
       region: readField('region'),
       bio: readField('bio'),
@@ -103,6 +111,16 @@ export default function ProfilePage({ profile, onSave }: Props) {
             <label>
               Возраст (необязательно)
               <input name="age" type="number" min={1} className={fieldClass} defaultValue={profile?.age ?? ''} />
+            </label>
+            <label className="min-w-0 sm:col-span-2">
+              Ссылка на Steam (необязательно)
+              <input
+                name="steamUrl"
+                type="url"
+                className={fieldClass}
+                placeholder="https://steamcommunity.com/id/your_name"
+                defaultValue={profile?.steamUrl}
+              />
             </label>
             <label className="sm:col-span-2">
               О себе (необязательно)

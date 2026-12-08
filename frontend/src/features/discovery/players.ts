@@ -1,6 +1,7 @@
 export type Player = {
   id: string
   nickname: string
+  steamUrl?: string
   medal: string
   mmr: number
   positions: string[]
@@ -14,6 +15,7 @@ export const players: Player[] = [
   {
     id: 'mira',
     nickname: 'MiraBloom',
+    steamUrl: 'https://steamcommunity.com/id/partyup-demo-mirabloom/',
     medal: 'Legend IV',
     mmr: 3450,
     positions: ['Поддержка', 'Полная поддержка'],
@@ -25,6 +27,7 @@ export const players: Player[] = [
   {
     id: 'iron',
     nickname: 'IronLane',
+    steamUrl: 'https://steamcommunity.com/id/partyup-demo-ironlane/',
     medal: 'Ancient II',
     mmr: 4080,
     positions: ['Оффлейн', 'Поддержка'],
@@ -36,6 +39,7 @@ export const players: Player[] = [
   {
     id: 'ember',
     nickname: 'EmberEcho',
+    steamUrl: 'https://steamcommunity.com/id/partyup-demo-emberecho/',
     medal: 'Archon V',
     mmr: 2960,
     positions: ['Мид', 'Керри'],
@@ -47,6 +51,7 @@ export const players: Player[] = [
   {
     id: 'mint',
     nickname: 'MintWard',
+    steamUrl: 'https://steamcommunity.com/id/partyup-demo-mintward/',
     medal: 'Legend II',
     mmr: 3220,
     positions: ['Полная поддержка'],
@@ -58,6 +63,7 @@ export const players: Player[] = [
   {
     id: 'river',
     nickname: 'RiverRune',
+    steamUrl: 'https://steamcommunity.com/id/partyup-demo-riverrune/',
     medal: 'Ancient IV',
     mmr: 4430,
     positions: ['Мид', 'Оффлейн'],
@@ -69,6 +75,7 @@ export const players: Player[] = [
   {
     id: 'north',
     nickname: 'NorthStar',
+    steamUrl: 'https://steamcommunity.com/id/partyup-demo-northstar/',
     medal: 'Archon III',
     mmr: 2650,
     positions: ['Керри'],

@@ -1,3 +1,4 @@
+import steamIcon from '../../shared/ui/steam.svg'
 import type { Player } from './players'
 
 export default function PlayerCard({ player }: { player: Player }) {
@@ -10,12 +11,24 @@ export default function PlayerCard({ player }: { player: Player }) {
         >
           {player.nickname.slice(0, 2).toUpperCase()}
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h3 className="break-words text-lg font-semibold text-slate-50">{player.nickname}</h3>
           <p className="text-sm text-slate-300">
             {player.medal} · {player.mmr.toLocaleString('ru-RU')} MMR
           </p>
         </div>
+        {player.steamUrl && (
+          <a
+            href={player.steamUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Профиль Steam игрока ${player.nickname}`}
+            title="Открыть профиль Steam"
+            className="grid size-10 shrink-0 place-items-center rounded-lg border border-slate-700 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-400"
+          >
+            <img src={steamIcon} alt="" className="size-5" />
+          </a>
+        )}
       </header>
 
       <p className="flex-1 text-sm leading-6 text-slate-300">{player.bio}</p>

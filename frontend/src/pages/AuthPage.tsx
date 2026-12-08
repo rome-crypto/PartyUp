@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
 
 const fieldClass = 'mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
 
-export default function AuthPage() {
+export default function AuthPage({ onRegister }: { onRegister: (steamUrl: string) => void }) {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
+  const [steamError, setSteamError] = useState('')
   const [checked, setChecked] = useState(false)
 
   function clearMessage() {
     setError('')
+    setSteamError('')
     setChecked(false)
   }
 
@@ -23,13 +26,23 @@ export default function AuthPage() {
     const form = event.currentTarget
     const data = new FormData(form)
 
-    if (register && data.get('password') !== data.get('confirmPassword')) {
-      setError('Пароли не совпадают.')
-      return
+    if (register) {
+      if (data.get('password') !== data.get('confirmPassword')) {
+        setError('Пароли не совпадают.')
+        return
+      }
+
+      const steamUrl = String(data.get('steamUrl') ?? '').trim()
+      if (!steamProfileLink.test(steamUrl)) {
+        setSteamError(steamProfileError)
+        return
+      }
+      onRegister(steamUrl)
     }
 
     form.reset()
     setError('')
+    setSteamError('')
     setChecked(true)
   }
 
@@ -77,10 +90,23 @@ export default function AuthPage() {
                 required
               />
             </label>
+            <label className="block">
+              Ссылка на Steam
+              <input
+                name="steamUrl"
+                type="url"
+                placeholder="https://steamcommunity.com/id/your_name"
+                aria-invalid={Boolean(steamError)}
+                aria-describedby={steamError ? 'steam-error' : undefined}
+                className={fieldClass}
+                required
+              />
+            </label>
           </>
         )}
 
         {error && <p id="password-error" role="alert" className="text-sm text-orange-300">{error}</p>}
+        {steamError && <p id="steam-error" role="alert" className="break-words text-sm text-orange-300">{steamError}</p>}
         {checked && <p role="status" className="text-sm text-emerald-300">Форма прошла проверку. Отправка станет доступна после подключения API.</p>}
 
         <button type="submit" className="w-full rounded-lg bg-orange-400 px-4 py-2 font-semibold text-slate-950 hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400">

@@ -1,5 +1,33 @@
+import { useState } from 'react'
 import DiscoveryPage from '../pages/DiscoveryPage'
+import ProfilePage from '../pages/ProfilePage'
+import type { Profile } from '../pages/ProfilePage'
+
+const navButton = 'rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 aria-pressed:bg-slate-800 aria-pressed:text-slate-50 focus-visible:outline-2 focus-visible:outline-orange-400'
 
 export default function App() {
-  return <DiscoveryPage />
+  const [page, setPage] = useState('discovery')
+  const [profile, setProfile] = useState<Profile | null>(null)
+
+  return (
+    <div className="min-h-dvh bg-slate-950 text-slate-50 [color-scheme:dark]">
+      <header className="border-b border-slate-800">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-8">
+          <span className="text-xl font-bold tracking-tight">
+            Party<span className="text-orange-400">Up</span>
+          </span>
+          <nav aria-label="Разделы" className="flex gap-1">
+            <button type="button" className={navButton} aria-pressed={page === 'discovery'} onClick={() => setPage('discovery')}>
+              Поиск
+            </button>
+            <button type="button" className={navButton} aria-pressed={page === 'profile'} onClick={() => setPage('profile')}>
+              Моя анкета
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      {page === 'discovery' ? <DiscoveryPage /> : <ProfilePage profile={profile} onSave={setProfile} />}
+    </div>
+  )
 }

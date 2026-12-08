@@ -1,6 +1,6 @@
+import RankMedal from '../../shared/ui/RankMedal'
 import steamIcon from '../../shared/ui/steam.svg'
 import type { Player } from './players'
-import RankMedal from './RankMedal'
 
 type Props = {
   player: Player

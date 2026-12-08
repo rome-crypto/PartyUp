@@ -1,4 +1,4 @@
-import { getRankMedal } from './rankMedals'
+import { getRankMedal } from '../rankMedals'
 
 const iconPath = 'https://www.opendota.com/assets/images/dota2/rank_icons'
 

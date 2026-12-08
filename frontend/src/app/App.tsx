@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import ProfilePage from '../pages/ProfilePage'
 import type { Profile } from '../pages/ProfilePage'
@@ -23,11 +24,16 @@ export default function App() {
             <button type="button" className={navButton} aria-pressed={page === 'profile'} onClick={() => setPage('profile')}>
               Моя анкета
             </button>
+            <button type="button" className={navButton} aria-pressed={page === 'auth'} onClick={() => setPage('auth')}>
+              Войти
+            </button>
           </nav>
         </div>
       </header>
 
-      {page === 'discovery' ? <DiscoveryPage /> : <ProfilePage profile={profile} onSave={setProfile} />}
+      {page === 'discovery' && <DiscoveryPage />}
+      {page === 'profile' && <ProfilePage profile={profile} onSave={setProfile} />}
+      {page === 'auth' && <AuthPage />}
     </div>
   )
 }

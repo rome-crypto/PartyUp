@@ -11,7 +11,7 @@ const navButton = 'rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-80
 
 export default function App() {
   const [page, setPage] = useState('discovery')
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [profile, setProfile] = useState<Partial<Profile>>({})
   const [likedIds, setLikedIds] = useState<string[]>([])
   const likedPlayers: Player[] = []
 
@@ -69,7 +69,9 @@ export default function App() {
         />
       )}
       {page === 'profile' && <ProfilePage profile={profile} onSave={setProfile} />}
-      {page === 'auth' && <AuthPage />}
+      {page === 'auth' && (
+        <AuthPage onRegister={(steamUrl) => setProfile((previous) => ({ ...previous, steamUrl }))} />
+      )}
     </div>
   )
 }

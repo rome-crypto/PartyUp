@@ -12,7 +12,7 @@ export type Player = {
   avatarStyle: string
 }
 
-export const players: Player[] = [
+const demoPlayers: Player[] = [
   {
     id: 'mira',
     nickname: 'MiraBloom',
@@ -89,3 +89,5 @@ export const players: Player[] = [
     avatarStyle: 'bg-teal-950 text-teal-200',
   },
 ]
+
+export const players = demoPlayers.filter((player) => player.steamUrl)

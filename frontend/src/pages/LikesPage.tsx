@@ -16,9 +16,9 @@ export default function LikesPage({ matches, likedPlayers, onToggleLike, onOpenS
   const outgoingLikes = likedPlayers.filter((player) => !player.likedYou)
 
   const sections = [
-    { title: 'Мэтчи', players: matches, liked: true, empty: 'Пока нет взаимных лайков.' },
-    { title: 'Лайки тебе', players: incomingLikes, liked: false, empty: 'Пока нет новых лайков.' },
-    { title: 'Лайкнутые тобой', players: outgoingLikes, liked: true, empty: 'Здесь появятся игроки, которым ты поставил лайк и ещё ждёшь ответа.' },
+    { title: 'Мэтчи', players: matches, liked: true, showSteam: true, empty: 'Пока нет взаимных лайков.' },
+    { title: 'Лайки тебе', players: incomingLikes, liked: false, showSteam: false, empty: 'Пока нет новых лайков.' },
+    { title: 'Лайкнутые тобой', players: outgoingLikes, liked: true, showSteam: false, empty: 'Здесь появятся игроки, которым ты поставил лайк и ещё ждёшь ответа.' },
   ]
 
   return (
@@ -41,7 +41,12 @@ export default function LikesPage({ matches, likedPlayers, onToggleLike, onOpenS
             <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {section.players.map((player) => (
                 <li key={player.id}>
-                  <PlayerCard player={player} liked={section.liked} onToggleLike={onToggleLike} />
+                  <PlayerCard
+                    player={player}
+                    liked={section.liked}
+                    steamUrl={section.showSteam ? player.steamUrl : undefined}
+                    onToggleLike={onToggleLike}
+                  />
                 </li>
               ))}
             </ul>

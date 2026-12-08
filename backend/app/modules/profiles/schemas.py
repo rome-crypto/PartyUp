@@ -1,0 +1,72 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class PreferencesUpdate(BaseModel):
+    mmr_min: int | None = Field(default=None, ge=0)
+    mmr_max: int | None = Field(default=None, ge=0)
+    preferred_region: str | None = Field(default=None, max_length=32)
+    preferred_language: str | None = Field(default=None, max_length=16)
+    mic_required: bool | None = None
+
+    @model_validator(mode="after")
+    def valid_range(self) -> PreferencesUpdate:
+        if self.mmr_min is not None and self.mmr_max is not None and self.mmr_min > self.mmr_max:
+            raise ValueError("mmr_min must not exceed mmr_max")
+        return self
+
+
+class ProfileUpdate(BaseModel):
+    nickname: str | None = Field(default=None, min_length=1, max_length=32)
+    avatar_url: str | None = Field(default=None, max_length=2048)
+    age: int | None = Field(default=None, ge=1, le=120)
+    language: str | None = Field(default=None, max_length=16)
+    play_style: str | None = Field(default=None, max_length=100)
+    steam_id: str | None = Field(default=None, max_length=32)
+    mmr: int | None = Field(default=None, ge=0)
+    rank: str | None = Field(default=None, max_length=32)
+    region: str | None = Field(default=None, max_length=32)
+    bio: str | None = None
+    is_searching: bool | None = None
+    role_codes: list[str] | None = None
+    preferences: PreferencesUpdate | None = None
+
+
+class PreferencesRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    mmr_min: int | None
+    mmr_max: int | None
+    preferred_region: str | None
+    preferred_language: str | None
+    mic_required: bool
+
+
+class RoleRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+
+
+class ProfileRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    nickname: str
+    avatar_url: str | None
+    age: int | None
+    language: str | None
+    play_style: str | None
+    steam_id: str | None
+    mmr: int | None
+    rank: str | None
+    region: str | None
+    bio: str | None
+    is_searching: bool
+    created_at: datetime
+    updated_at: datetime
+    preferred_roles: list[RoleRead]
+    preferences: PreferencesRead | None

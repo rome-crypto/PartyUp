@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
 )
@@ -45,7 +46,12 @@ player_roles = Table(
 
 class PlayerProfile(Base):
     __tablename__ = "player_profiles"
-    __table_args__ = (CheckConstraint("mmr >= 0", name="ck_player_profiles_mmr_non_negative"),)
+    __table_args__ = (
+        CheckConstraint("mmr IS NULL OR mmr >= 0", name="ck_player_profiles_mmr_non_negative"),
+        CheckConstraint(
+            "age IS NULL OR age BETWEEN 1 AND 120", name="ck_player_profiles_age_range"
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(
@@ -55,6 +61,10 @@ class PlayerProfile(Base):
         nullable=False,
     )
     nickname: Mapped[str] = mapped_column(String(32), nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(String(2048))
+    age: Mapped[int | None] = mapped_column(Integer)
+    language: Mapped[str | None] = mapped_column(String(16))
+    play_style: Mapped[str | None] = mapped_column(String(100))
     steam_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     mmr: Mapped[int | None] = mapped_column(Integer)
     rank: Mapped[str | None] = mapped_column(String(32))
@@ -134,3 +144,101 @@ class PlayerPreference(Base):
     )
 
     profile: Mapped[PlayerProfile] = relationship(back_populates="preferences")
+
+
+class PlayerLike(Base):
+    __tablename__ = "player_likes"
+    __table_args__ = (
+        CheckConstraint("from_profile_id <> to_profile_id", name="ck_player_likes_not_self"),
+        UniqueConstraint("from_profile_id", "to_profile_id", name="uq_player_likes_direction"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    from_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    to_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class PlayerMatch(Base):
+    __tablename__ = "player_matches"
+    __table_args__ = (
+        CheckConstraint("profile_low_id < profile_high_id", name="ck_player_matches_ordered_pair"),
+        UniqueConstraint("profile_low_id", "profile_high_id", name="uq_player_matches_pair"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    profile_low_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    profile_high_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = ()
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    match_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_matches.id", ondelete="CASCADE"), nullable=False
+    )
+    sender_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class PlayerBlock(Base):
+    __tablename__ = "player_blocks"
+    __table_args__ = (
+        CheckConstraint(
+            "blocker_profile_id <> blocked_profile_id", name="ck_player_blocks_not_self"
+        ),
+        UniqueConstraint("blocker_profile_id", "blocked_profile_id", name="uq_player_blocks_pair"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    blocker_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    blocked_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class PlayerReport(Base):
+    __tablename__ = "player_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "reporter_profile_id <> reported_profile_id", name="ck_player_reports_not_self"
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    reporter_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    reported_profile_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
+    )
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), server_default="open", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

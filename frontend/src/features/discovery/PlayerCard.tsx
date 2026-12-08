@@ -1,3 +1,4 @@
+import RankMedal from '../../shared/ui/RankMedal'
 import steamIcon from '../../shared/ui/steam.svg'
 import type { Player } from './players'
 
@@ -21,9 +22,7 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggl
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-lg font-semibold text-slate-50">{player.nickname}</h3>
-          <p className="text-sm text-slate-300">
-            {player.medal} · {player.mmr.toLocaleString('ru-RU')} MMR
-          </p>
+          <RankMedal mmr={player.mmr} />
         </div>
         {steamUrl && (
           <a

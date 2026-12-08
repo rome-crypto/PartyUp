@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { languages, positions, regions } from '../shared/profileOptions'
 import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
+import RankMedal from '../shared/ui/RankMedal'
 
 export type Profile = {
   nickname: string
@@ -10,8 +11,7 @@ export type Profile = {
   age: number | null
   region: string
   bio: string
-  mmr: number | null
-  medal: string
+  mmr: number
   positions: string[]
   language: string
   playStyle: string
@@ -28,6 +28,9 @@ const fieldClass = 'mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 
 export default function ProfilePage({ profile, onSave }: Props) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [mmr, setMmr] = useState(profile.mmr?.toString() ?? '')
+  const rating = Number(mmr)
+  const validMmr = mmr !== '' && Number.isInteger(rating) && rating >= 0
 
   function clearMessage() {
     setError('')
@@ -43,8 +46,6 @@ export default function ProfilePage({ profile, onSave }: Props) {
     }
 
     const nickname = readField('nickname')
-    const mmr = readField('mmr')
-    const medal = readField('medal')
     const age = readField('age')
     const steamUrl = readField('steamUrl')
     const selectedPositions = data.getAll('positions').map(String)
@@ -57,8 +58,8 @@ export default function ProfilePage({ profile, onSave }: Props) {
       setError(steamProfileError)
       return
     }
-    if (!mmr && !medal) {
-      setError('Укажи MMR или медаль.')
+    if (!validMmr) {
+      setError('Укажи MMR целым числом от 0.')
       return
     }
     if (selectedPositions.length === 0) {
@@ -73,8 +74,7 @@ export default function ProfilePage({ profile, onSave }: Props) {
       age: age === '' ? null : Number(age),
       region: readField('region'),
       bio: readField('bio'),
-      mmr: mmr === '' ? null : Number(mmr),
-      medal,
+      mmr: rating,
       positions: selectedPositions,
       language: readField('language'),
       playStyle: readField('playStyle'),
@@ -132,16 +132,28 @@ export default function ProfilePage({ profile, onSave }: Props) {
 
         <fieldset className="min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
           <legend className="px-2 font-semibold">Игровой профиль</legend>
-          <p id="rank-hint" className="mb-4 text-sm text-slate-400">Заполни хотя бы одно поле: MMR или медаль.</p>
+          <p id="rank-hint" className="mb-4 text-sm text-slate-400">Медаль рассчитывается по MMR автоматически.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label>
               MMR
-              <input name="mmr" type="number" min={0} aria-describedby="rank-hint" className={fieldClass} defaultValue={profile.mmr ?? ''} />
+              <input
+                name="mmr"
+                type="number"
+                min={0}
+                step={1}
+                aria-describedby="rank-hint"
+                className={fieldClass}
+                value={mmr}
+                onChange={(event) => setMmr(event.target.value)}
+                required
+              />
             </label>
-            <label>
+            <div role="status">
               Медаль
-              <input name="medal" aria-describedby="rank-hint" className={fieldClass} placeholder="Например, Legend IV" defaultValue={profile.medal} maxLength={40} />
-            </label>
+              <div className="mt-2">
+                {validMmr ? <RankMedal mmr={rating} /> : <p className="text-sm text-slate-400">Укажи MMR</p>}
+              </div>
+            </div>
             <label>
               Язык общения
               <select name="language" className={fieldClass} defaultValue={profile.language ?? ''} required>

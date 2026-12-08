@@ -3,7 +3,6 @@ export type Player = {
   nickname: string
   likedYou?: boolean
   steamUrl?: string
-  medal: string
   mmr: number
   positions: string[]
   region: string
@@ -18,7 +17,6 @@ const demoPlayers: Player[] = [
     nickname: 'MiraBloom',
     likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mirabloom/',
-    medal: 'Legend IV',
     mmr: 3450,
     positions: ['Поддержка', 'Полная поддержка'],
     region: 'СНГ',
@@ -30,7 +28,6 @@ const demoPlayers: Player[] = [
     id: 'iron',
     nickname: 'IronLane',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-ironlane/',
-    medal: 'Ancient II',
     mmr: 4080,
     positions: ['Оффлейн', 'Поддержка'],
     region: 'Европа',
@@ -43,7 +40,6 @@ const demoPlayers: Player[] = [
     nickname: 'EmberEcho',
     likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-emberecho/',
-    medal: 'Archon V',
     mmr: 2960,
     positions: ['Мид', 'Керри'],
     region: 'СНГ',
@@ -55,7 +51,6 @@ const demoPlayers: Player[] = [
     id: 'mint',
     nickname: 'MintWard',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mintward/',
-    medal: 'Legend II',
     mmr: 3220,
     positions: ['Полная поддержка'],
     region: 'Европа',
@@ -68,7 +63,6 @@ const demoPlayers: Player[] = [
     nickname: 'RiverRune',
     likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-riverrune/',
-    medal: 'Ancient IV',
     mmr: 4430,
     positions: ['Мид', 'Оффлейн'],
     region: 'Юго-Восточная Азия',
@@ -80,7 +74,6 @@ const demoPlayers: Player[] = [
     id: 'north',
     nickname: 'NorthStar',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-northstar/',
-    medal: 'Archon III',
     mmr: 2650,
     positions: ['Керри'],
     region: 'СНГ',

@@ -36,8 +36,15 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
+extend-exclude = ["migrations/versions/61345824405a_create_users_and_player_profiles.py"]
 line-length = 100
 target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/versions/*.py" = ["E501"]
+
+[tool.ruff.format]
+exclude = ["migrations/versions/61345824405a_create_users_and_player_profiles.py"]

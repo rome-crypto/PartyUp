@@ -1,0 +1,134 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.db.session import get_db
+from app.modules.accounts.models import User
+from app.modules.auth.dependencies import get_current_user
+from app.modules.profiles.models import GameRole, PlayerBlock, PlayerPreference, PlayerProfile
+from app.modules.profiles.schemas import ProfileRead, ProfileUpdate
+
+router = APIRouter(prefix="/profiles", tags=["Profiles"])
+
+
+async def _profile_query(session: AsyncSession, user_id: UUID) -> PlayerProfile | None:
+    result = await session.execute(
+        select(PlayerProfile)
+        .where(PlayerProfile.user_id == user_id)
+        .options(
+            selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+@router.get("/me", response_model=ProfileRead)
+async def get_my_profile(
+    user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)
+) -> PlayerProfile:
+    profile = await _profile_query(session, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return profile
+
+
+@router.post("/me", response_model=ProfileRead, status_code=status.HTTP_201_CREATED)
+async def create_my_profile(
+    data: ProfileUpdate,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> PlayerProfile:
+    if not data.nickname:
+        raise HTTPException(status_code=422, detail="nickname is required")
+    if await _profile_query(session, user.id) is not None:
+        raise HTTPException(status_code=409, detail="Profile already exists")
+
+    roles = []
+    if data.role_codes:
+        roles = (
+            (await session.execute(select(GameRole).where(GameRole.code.in_(data.role_codes))))
+            .scalars()
+            .all()
+        )
+        if len(roles) != len(set(data.role_codes)):
+            raise HTTPException(status_code=422, detail="Unknown role code")
+
+    values = data.model_dump(exclude_unset=True, exclude={"role_codes", "preferences"})
+    profile = PlayerProfile(user_id=user.id, preferred_roles=list(roles), **values)
+    session.add(profile)
+
+    if data.preferences is not None:
+        profile.preferences = PlayerPreference(**data.preferences.model_dump(exclude_unset=True))
+
+    await session.commit()
+    return await _profile_query(session, user.id)  # type: ignore[return-value]
+
+
+@router.put("/me", response_model=ProfileRead)
+async def update_my_profile(
+    data: ProfileUpdate,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> PlayerProfile:
+    profile = await _profile_query(session, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+
+    values = data.model_dump(exclude_unset=True, exclude={"role_codes", "preferences"})
+    for key, value in values.items():
+        setattr(profile, key, value)
+
+    if data.role_codes is not None:
+        roles = (
+            (await session.execute(select(GameRole).where(GameRole.code.in_(data.role_codes))))
+            .scalars()
+            .all()
+        )
+        if len(roles) != len(set(data.role_codes)):
+            raise HTTPException(status_code=422, detail="Unknown role code")
+        profile.preferred_roles = list(roles)
+
+    if data.preferences is not None:
+        if profile.preferences is None:
+            profile.preferences = PlayerPreference(profile_id=profile.id)
+        for key, value in data.preferences.model_dump(exclude_unset=True).items():
+            setattr(profile.preferences, key, value)
+
+    await session.commit()
+    return await _profile_query(session, user.id)  # type: ignore[return-value]
+
+
+@router.get("/{profile_id}", response_model=ProfileRead)
+async def get_profile(
+    profile_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> PlayerProfile:
+    result = await session.execute(
+        select(PlayerProfile)
+        .where(PlayerProfile.id == profile_id, PlayerProfile.is_searching.is_(True))
+        .options(
+            selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
+        )
+    )
+    profile = result.scalar_one_or_none()
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    viewer_profile = await _profile_query(session, user.id)
+    if viewer_profile is not None:
+        blocked = await session.scalar(
+            select(PlayerBlock.id).where(
+                or_(
+                    (PlayerBlock.blocker_profile_id == viewer_profile.id)
+                    & (PlayerBlock.blocked_profile_id == profile.id),
+                    (PlayerBlock.blocker_profile_id == profile.id)
+                    & (PlayerBlock.blocked_profile_id == viewer_profile.id),
+                )
+            )
+        )
+        if blocked is not None:
+            raise HTTPException(status_code=404, detail="Profile not found")
+    return profile

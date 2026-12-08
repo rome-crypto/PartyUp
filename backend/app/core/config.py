@@ -8,9 +8,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     debug: bool = True
 
-    database_url: str = (
-        "postgresql+asyncpg://partyup:partyup@localhost:5432/partyup"
-    )
+    database_url: str = "postgresql+asyncpg://partyup:partyup@localhost:5432/partyup"
 
     frontend_url: str = "http://localhost:5173"
 

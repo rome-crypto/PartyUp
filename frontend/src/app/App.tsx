@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { players } from '../features/discovery/players'
+import type { Player } from '../features/discovery/players'
 import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
+import MatchesPage from '../pages/MatchesPage'
 import ProfilePage from '../pages/ProfilePage'
 import type { Profile } from '../pages/ProfilePage'
 
@@ -9,6 +12,24 @@ const navButton = 'rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-80
 export default function App() {
   const [page, setPage] = useState('discovery')
   const [profile, setProfile] = useState<Profile | null>(null)
+  const [likedIds, setLikedIds] = useState<string[]>([])
+  const matches: Player[] = []
+
+  for (const id of likedIds) {
+    const player = players.find((player) => player.id === id)
+    if (player?.likedYou) {
+      matches.push(player)
+    }
+  }
+
+  function toggleLike(id: string) {
+    setLikedIds((previous) => {
+      if (previous.includes(id)) {
+        return previous.filter((likedId) => likedId !== id)
+      }
+      return [id, ...previous]
+    })
+  }
 
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-50 [color-scheme:dark]">
@@ -17,9 +38,12 @@ export default function App() {
           <span className="text-xl font-bold tracking-tight">
             Party<span className="text-orange-400">Up</span>
           </span>
-          <nav aria-label="Разделы" className="flex gap-1">
+          <nav aria-label="Разделы" className="flex flex-wrap gap-1">
             <button type="button" className={navButton} aria-pressed={page === 'discovery'} onClick={() => setPage('discovery')}>
               Поиск
+            </button>
+            <button type="button" className={navButton} aria-pressed={page === 'matches'} onClick={() => setPage('matches')}>
+              Мэтчи ({matches.length})
             </button>
             <button type="button" className={navButton} aria-pressed={page === 'profile'} onClick={() => setPage('profile')}>
               Моя анкета
@@ -31,7 +55,12 @@ export default function App() {
         </div>
       </header>
 
-      {page === 'discovery' && <DiscoveryPage />}
+      {page === 'discovery' && (
+        <DiscoveryPage likedIds={likedIds} matches={matches} onToggleLike={toggleLike} />
+      )}
+      {page === 'matches' && (
+        <MatchesPage matches={matches} onToggleLike={toggleLike} onOpenSearch={() => setPage('discovery')} />
+      )}
       {page === 'profile' && <ProfilePage profile={profile} onSave={setProfile} />}
       {page === 'auth' && <AuthPage />}
     </div>

@@ -1,6 +1,7 @@
 export type Player = {
   id: string
   nickname: string
+  likedYou?: boolean
   steamUrl?: string
   medal: string
   mmr: number
@@ -15,6 +16,7 @@ export const players: Player[] = [
   {
     id: 'mira',
     nickname: 'MiraBloom',
+    likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mirabloom/',
     medal: 'Legend IV',
     mmr: 3450,
@@ -39,6 +41,7 @@ export const players: Player[] = [
   {
     id: 'ember',
     nickname: 'EmberEcho',
+    likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-emberecho/',
     medal: 'Archon V',
     mmr: 2960,
@@ -63,6 +66,7 @@ export const players: Player[] = [
   {
     id: 'river',
     nickname: 'RiverRune',
+    likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-riverrune/',
     medal: 'Ancient IV',
     mmr: 4430,

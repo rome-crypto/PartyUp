@@ -1,11 +1,18 @@
 import { useState } from 'react'
 import PlayerCard from '../features/discovery/PlayerCard'
 import { players } from '../features/discovery/players'
+import type { Player } from '../features/discovery/players'
 import { languages, positions, regions } from '../shared/profileOptions'
 
 const fieldClass = 'mt-2 h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
 
-export default function DiscoveryPage() {
+type Props = {
+  likedIds: string[]
+  matches: Player[]
+  onToggleLike: (id: string) => void
+}
+
+export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
@@ -97,7 +104,12 @@ export default function DiscoveryPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {results.map((player) => (
               <li key={player.id}>
-                <PlayerCard player={player} />
+                <PlayerCard
+                  player={player}
+                  liked={likedIds.includes(player.id)}
+                  showMatch={matches.some((match) => match.id === player.id)}
+                  onToggleLike={onToggleLike}
+                />
               </li>
             ))}
           </ul>

@@ -1,20 +1,20 @@
-export const positions = ['Керри', 'Мид', 'Оффлейн', 'Поддержка', 'Полная поддержка'] as const
-export const regions = ['Европа', 'СНГ', 'Юго-Восточная Азия'] as const
-export const languages = ['Русский', 'Английский'] as const
+export const positions = ['Керри', 'Мид', 'Оффлейн', 'Поддержка', 'Полная поддержка']
+export const regions = ['Европа', 'СНГ', 'Юго-Восточная Азия']
+export const languages = ['Русский', 'Английский']
 
 export type Player = {
   id: string
   nickname: string
   medal: string
   mmr: number
-  positions: readonly (typeof positions)[number][]
-  region: (typeof regions)[number]
-  language: (typeof languages)[number]
+  positions: string[]
+  region: string
+  language: string
   bio: string
   avatarStyle: string
 }
 
-export const players: readonly Player[] = [
+export const players: Player[] = [
   {
     id: 'mira',
     nickname: 'MiraBloom',

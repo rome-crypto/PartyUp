@@ -2,26 +2,28 @@ import { useState } from 'react'
 import PlayerCard from '../features/discovery/PlayerCard'
 import { languages, players, positions, regions } from '../features/discovery/players'
 
-const initialFilters = { nickname: '', position: '', region: '', language: '' }
-
-const dropdowns = [
-  { field: 'position', label: 'Позиция', placeholder: 'Любая позиция', options: positions },
-  { field: 'region', label: 'Регион', placeholder: 'Любой регион', options: regions },
-  { field: 'language', label: 'Язык общения', placeholder: 'Любой язык', options: languages },
-] as const
-
 const fieldClass = 'mt-2 h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
 
 export default function DiscoveryPage() {
-  const [filters, setFilters] = useState(initialFilters)
-  const nickname = filters.nickname.trim().toLowerCase()
+  const [nickname, setNickname] = useState('')
+  const [position, setPosition] = useState('')
+  const [region, setRegion] = useState('')
+  const [language, setLanguage] = useState('')
+  const search = nickname.trim().toLowerCase()
 
   const results = players.filter((player) =>
-    (!nickname || player.nickname.toLowerCase().includes(nickname))
-    && (!filters.position || player.positions.some((position) => position === filters.position))
-    && (!filters.region || player.region === filters.region)
-    && (!filters.language || player.language === filters.language),
+    player.nickname.toLowerCase().includes(search)
+    && (!position || player.positions.includes(position))
+    && (!region || player.region === region)
+    && (!language || player.language === language),
   )
+
+  function resetFilters() {
+    setNickname('')
+    setPosition('')
+    setRegion('')
+    setLanguage('')
+  }
 
   return (
     <div className="min-h-dvh bg-slate-950 text-slate-50 [color-scheme:dark]">
@@ -46,24 +48,34 @@ export default function DiscoveryPage() {
                 type="search"
                 placeholder="Поиск по никнейму"
                 className={fieldClass}
-                value={filters.nickname}
-                onChange={(event) => setFilters({ ...filters, nickname: event.target.value })}
+                value={nickname}
+                onChange={(event) => setNickname(event.target.value)}
               />
             </label>
 
-            {dropdowns.map(({ field, label, placeholder, options }) => (
-              <label className="min-w-0 text-sm font-medium" key={field}>
-                {label}
-                <select
-                  className={fieldClass}
-                  value={filters[field]}
-                  onChange={(event) => setFilters({ ...filters, [field]: event.target.value })}
-                >
-                  <option value="">{placeholder}</option>
-                  {options.map((option) => <option key={option}>{option}</option>)}
-                </select>
-              </label>
-            ))}
+            <label className="min-w-0 text-sm font-medium">
+              Позиция
+              <select className={fieldClass} value={position} onChange={(event) => setPosition(event.target.value)}>
+                <option value="">Любая позиция</option>
+                {positions.map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </label>
+
+            <label className="min-w-0 text-sm font-medium">
+              Регион
+              <select className={fieldClass} value={region} onChange={(event) => setRegion(event.target.value)}>
+                <option value="">Любой регион</option>
+                {regions.map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </label>
+
+            <label className="min-w-0 text-sm font-medium">
+              Язык общения
+              <select className={fieldClass} value={language} onChange={(event) => setLanguage(event.target.value)}>
+                <option value="">Любой язык</option>
+                {languages.map((option) => <option key={option}>{option}</option>)}
+              </select>
+            </label>
           </div>
         </fieldset>
 
@@ -75,7 +87,7 @@ export default function DiscoveryPage() {
             </div>
             <button
               type="button"
-              onClick={() => setFilters(initialFilters)}
+              onClick={resetFilters}
               className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
             >
               Сбросить фильтры
@@ -85,7 +97,9 @@ export default function DiscoveryPage() {
           {results.length > 0 ? (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {results.map((player) => (
-                <li key={player.id}><PlayerCard player={player} /></li>
+                <li key={player.id}>
+                  <PlayerCard player={player} />
+                </li>
               ))}
             </ul>
           ) : (

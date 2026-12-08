@@ -1,7 +1,5 @@
 import type { Player } from './players'
 
-const mmrFormat = new Intl.NumberFormat('ru-RU')
-
 export default function PlayerCard({ player }: { player: Player }) {
   return (
     <article className="flex h-full flex-col gap-5 rounded-2xl border border-slate-800 bg-slate-900 p-5">
@@ -15,7 +13,7 @@ export default function PlayerCard({ player }: { player: Player }) {
         <div className="min-w-0">
           <h3 className="break-words text-lg font-semibold text-slate-50">{player.nickname}</h3>
           <p className="text-sm text-slate-300">
-            {player.medal} · {mmrFormat.format(player.mmr)} MMR
+            {player.medal} · {player.mmr.toLocaleString('ru-RU')} MMR
           </p>
         </div>
       </header>

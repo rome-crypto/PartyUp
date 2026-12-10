@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.core.config import settings
 from app.db.base import Base
+from app.modules.abuse import models as abuse_models  # noqa: F401
 from app.modules.accounts import models as account_models  # noqa: F401
 from app.modules.profiles import models as profile_models  # noqa: F401
 

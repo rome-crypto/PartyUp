@@ -2,12 +2,12 @@
 
 ## Local API and PostgreSQL
 
-1. Copy `.env.example` to `.env` and set `JWT_SECRET_KEY` to a random secret of at least 32 characters.
+1. Copy .env.example to .env and set POSTGRES_PASSWORD and JWT_SECRET_KEY to separate random values. The template intentionally leaves both blank; Compose will fail until they are set. `openssl rand -hex 32` generates a suitable value for each.
 2. From this directory, run `docker compose --env-file .env up --build`.
 3. Open `http://localhost:8000/docs` for the API reference and `http://localhost:8000/api/v1/health` for the health check.
 
-The API container applies Alembic migrations before starting. PostgreSQL data is stored in the `postgres_data` Docker volume. To stop the services, run `docker compose down`; to remove the local database volume as well, use `docker compose down -v`.
+The API container applies Alembic migrations before starting. PostgreSQL is published only on the local loopback interface and is stored in the postgres_data Docker volume. To stop the services, run docker compose down; to remove the local database volume as well, use docker compose down -v.
 
 For local checks with Python 3.14, install the package with development dependencies using `pip install -e ".[dev]"`, then run `ruff check .`, `ruff format --check .`, and `pytest -v` from this directory.
 
-`DEBUG=false` requires `JWT_SECRET_KEY` to be set explicitly. Never use the example secret outside local development.
+`DEBUG=false` requires `JWT_SECRET_KEY` to be set explicitly. Never reuse a secret between environments.

@@ -5,9 +5,9 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-partyup}
       POSTGRES_USER: ${POSTGRES_USER:-partyup}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-partyup_dev_password}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env (64 hexadecimal characters)}"
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +20,7 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-partyup}:${POSTGRES_PASSWORD:-partyup_dev_password}@db:5432/${POSTGRES_DB:-partyup}
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-partyup}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env (64 hexadecimal characters)}@db:5432/${POSTGRES_DB:-partyup}"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in backend/.env}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       DEBUG: ${DEBUG:-false}

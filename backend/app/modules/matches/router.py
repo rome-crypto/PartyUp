@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import PlayerBlock, PlayerLike, PlayerMatch, PlayerProfile
@@ -61,13 +62,30 @@ async def like_profile(
     if source.id == target_profile_id:
         raise HTTPException(status_code=422, detail="You cannot like your own profile")
 
-    target = await session.scalar(
-        select(PlayerProfile).where(
-            PlayerProfile.id == target_profile_id,
-            PlayerProfile.is_searching.is_(True),
-        )
+    await enforce_rate_limit(
+        session,
+        scope="player-likes",
+        subject=str(source.id),
+        limit=30,
+        window=timedelta(minutes=1),
     )
-    if target is None:
+    source_profile_id = source.id
+    pair_ids = sorted((source_profile_id, target_profile_id), key=str)
+    locked_profiles = (
+        await session.scalars(
+            select(PlayerProfile)
+            .where(PlayerProfile.id.in_(pair_ids))
+            .order_by(PlayerProfile.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).all()
+    profiles_by_id = {profile.id: profile for profile in locked_profiles}
+    source = profiles_by_id.get(source_profile_id)
+    target = profiles_by_id.get(target_profile_id)
+    if source is None:
+        raise HTTPException(status_code=409, detail="Create your player profile first")
+    if target is None or not target.is_searching:
         raise HTTPException(status_code=404, detail="Player profile not found")
     if await _blocked(session, source.id, target.id):
         raise HTTPException(status_code=403, detail="This interaction is unavailable")

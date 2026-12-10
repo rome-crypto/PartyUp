@@ -1,0 +1,79 @@
+# Разработка и эксплуатация
+
+## Требования
+
+- Docker Engine и Docker Compose — для запуска PostgreSQL и API.
+- Python 3.14 — для локальных проверок backend.
+- Node.js 20.19+ (ветка 20.x) или 22.12+ — для frontend; версии указаны в frontend/package.json.
+
+## Запуск backend через Docker Compose
+
+Compose-файл находится в backend/compose.yaml.
+
+1. Перейдите в backend/.
+2. Скопируйте .env.example в .env.
+3. Замените POSTGRES_PASSWORD и задайте JWT_SECRET_KEY не короче 32 символов.
+4. Запустите docker compose --env-file .env up --build.
+
+API будет доступен на порту 8000, PostgreSQL — на порту 5433 с хоста. В контейнерной сети API подключается к PostgreSQL по адресу сервиса db. Перед запуском FastAPI применяет миграции Alembic.
+
+Остановить контейнеры: docker compose down. Данные остаются в volume postgres_data. Удаление volume командой docker compose down -v уничтожит локальную БД.
+
+## Переменные окружения
+
+| Переменная | Назначение |
+| --- | --- |
+| DATABASE_URL | URL PostgreSQL с async-драйвером asyncpg |
+| POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD | Учётные данные контейнера PostgreSQL |
+| POSTGRES_PORT | Порт PostgreSQL на хосте; по умолчанию 5433 |
+| API_PORT | Порт API на хосте; по умолчанию 8000 |
+| JWT_SECRET_KEY | Секрет подписи JWT; при DEBUG=false обязателен и должен содержать минимум 32 символа |
+| DEBUG | Режим отладки приложения |
+| FRONTEND_URL | Разрешённый CORS origin; по умолчанию http://localhost:5173 |
+
+Файл .env не следует коммитить. Не используйте локальный примерный секрет в общедоступном окружении. Для тестов задавайте отдельную тестовую базу в DATABASE_URL.
+
+## Запуск frontend
+
+В отдельном терминале выполните из frontend/:
+
+~~~sh
+npm ci
+npm run dev
+~~~
+
+Vite напечатает адрес приложения. Сейчас интерфейс не подключён к backend: карточки поиска берутся из локального массива примеров, анкета хранится в памяти страницы. Чтобы проверить только сборку, используйте npm run build.
+
+## Backend проверки
+
+Установите dev-зависимости и запустите PostgreSQL для тестового окружения. Затем из backend/ выполните:
+
+~~~sh
+python -m pip install -e ".[dev]"
+ruff check .
+ruff format --check .
+pytest -v
+~~~
+
+Тесты backend используют PostgreSQL; DATABASE_URL и JWT_SECRET_KEY должны указывать на тестовое окружение. В GitHub Actions для backend поднимается отдельный сервис PostgreSQL 17.
+
+Чтобы вручную применить миграции из настроенного backend-окружения:
+
+~~~sh
+alembic upgrade head
+~~~
+
+## CI
+
+Workflow-файлы находятся в .github/workflows/.
+
+| Workflow | Проверки |
+| --- | --- |
+| backend-ci.yml | Python 3.14, PostgreSQL 17, Ruff lint, формат, alembic upgrade head, pytest -v |
+| frontend-ci.yml | Node.js 22, npm ci, проверка типов TypeScript и production build |
+
+Frontend workflow запускает сборку, но не тесты: в текущем frontend/package.json нет test script или зависимости Vitest.
+
+## Git workflow
+
+Основная ветка — main. Для задачи создаётся отдельная ветка feature/<task-name>, изменения предлагаются через Pull Request в main, а слияние выполняется после проверки коллегой. Не отправляйте рабочую ветку в main напрямую.

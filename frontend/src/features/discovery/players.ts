@@ -1,8 +1,8 @@
 export type Player = {
   id: string
   nickname: string
+  likedYou?: boolean
   steamUrl?: string
-  medal: string
   mmr: number
   positions: string[]
   region: string
@@ -11,12 +11,12 @@ export type Player = {
   avatarStyle: string
 }
 
-export const players: Player[] = [
+const demoPlayers: Player[] = [
   {
     id: 'mira',
     nickname: 'MiraBloom',
+    likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mirabloom/',
-    medal: 'Legend IV',
     mmr: 3450,
     positions: ['Поддержка', 'Полная поддержка'],
     region: 'СНГ',
@@ -28,7 +28,6 @@ export const players: Player[] = [
     id: 'iron',
     nickname: 'IronLane',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-ironlane/',
-    medal: 'Ancient II',
     mmr: 4080,
     positions: ['Оффлейн', 'Поддержка'],
     region: 'Европа',
@@ -39,8 +38,8 @@ export const players: Player[] = [
   {
     id: 'ember',
     nickname: 'EmberEcho',
+    likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-emberecho/',
-    medal: 'Archon V',
     mmr: 2960,
     positions: ['Мид', 'Керри'],
     region: 'СНГ',
@@ -52,7 +51,6 @@ export const players: Player[] = [
     id: 'mint',
     nickname: 'MintWard',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mintward/',
-    medal: 'Legend II',
     mmr: 3220,
     positions: ['Полная поддержка'],
     region: 'Европа',
@@ -63,8 +61,8 @@ export const players: Player[] = [
   {
     id: 'river',
     nickname: 'RiverRune',
+    likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-riverrune/',
-    medal: 'Ancient IV',
     mmr: 4430,
     positions: ['Мид', 'Оффлейн'],
     region: 'Юго-Восточная Азия',
@@ -76,7 +74,6 @@ export const players: Player[] = [
     id: 'north',
     nickname: 'NorthStar',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-northstar/',
-    medal: 'Archon III',
     mmr: 2650,
     positions: ['Керри'],
     region: 'СНГ',
@@ -85,3 +82,5 @@ export const players: Player[] = [
     avatarStyle: 'bg-teal-950 text-teal-200',
   },
 ]
+
+export const players = demoPlayers.filter((player) => player.steamUrl)

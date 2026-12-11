@@ -71,7 +71,7 @@ jobs:
       - name: Smoke-test Docker Compose
         run: |
           docker compose --env-file .env.example -p partyup-ci up --build --detach
-          curl --fail --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/api/v1/health
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/api/v1/health
 
       - name: Clean up Docker Compose
         if: always()

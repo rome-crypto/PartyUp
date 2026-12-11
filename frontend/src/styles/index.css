@@ -1,1 +1,288 @@
 @import "tailwindcss";
+@import "@fontsource-variable/manrope";
+
+@theme {
+  --font-sans: "Manrope Variable", Arial, sans-serif;
+  --color-accent: #b9fa49;
+  --color-line: #2b2d32;
+  --color-surface: #191b20;
+  --color-muted: #a4a8b3;
+}
+
+@layer base {
+  body {
+    color-scheme: dark;
+    @apply min-h-dvh bg-[#0e0f12] text-zinc-50 antialiased;
+  }
+
+  h1 {
+    @apply text-3xl font-extrabold tracking-[-0.04em] sm:text-[40px] sm:leading-tight;
+  }
+
+  h2 {
+    @apply flex items-center gap-3 text-xl font-extrabold tracking-tight sm:text-2xl;
+  }
+
+  button, select, input[type="checkbox"] {
+    @apply cursor-pointer accent-accent;
+  }
+
+  button, a {
+    @apply transition-colors;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+
+  option {
+    @apply bg-surface text-white;
+  }
+}
+
+@layer components {
+  .wrapper {
+    width: min(1200px, 92%);
+    margin-inline: auto;
+  }
+
+  main.wrapper {
+    @apply pt-5 pb-12 sm:pt-8;
+  }
+
+  .brand {
+    @apply flex h-16 items-center gap-2 text-[26px] font-extrabold tracking-[-0.06em] md:h-[76px];
+  }
+
+  .navigation {
+    @apply order-last flex w-full justify-between md:order-none md:w-auto md:gap-8 lg:gap-12;
+  }
+
+  .navigation button {
+    @apply flex h-12 items-center justify-center gap-2 border-b-2 border-transparent text-sm font-bold text-muted
+      hover:text-white aria-pressed:border-accent aria-pressed:text-accent md:h-[76px] md:text-[15px];
+  }
+
+  .primary, .secondary, .like {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-5 text-sm font-extrabold;
+  }
+
+  .primary {
+    @apply bg-accent text-[#131609] hover:bg-[#ccff78];
+  }
+
+  .secondary {
+    @apply border border-line bg-surface hover:border-zinc-500;
+  }
+
+  .count {
+    @apply inline-grid min-w-6 place-items-center rounded-lg bg-white/8 px-1.5 py-0.5 text-sm font-bold tracking-normal text-zinc-300;
+  }
+
+  .navigation .count {
+    @apply min-w-5 bg-accent text-xs text-black;
+  }
+
+  .banner {
+    @apply flex min-h-55 flex-col items-start justify-center overflow-hidden rounded-[20px] px-10 ring-1 ring-inset ring-white/10;
+    background:
+      linear-gradient(90deg, #121417 2%, #121417da 26%, transparent 65%),
+      url('/juggernaut.webp') center 19% / cover;
+  }
+
+  .banner h1 {
+    @apply text-[clamp(2rem,4vw,3.25rem)] leading-[1.13];
+  }
+
+  .banner p {
+    @apply max-w-[52%] font-medium text-zinc-300;
+  }
+
+  .filters {
+    @apply mt-5 mb-8 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[1.35fr_1fr_1fr_1fr_50px];
+  }
+
+  .control {
+    @apply relative flex h-[50px] min-w-0 items-center rounded-xl border border-line bg-surface
+      text-sm font-semibold text-zinc-200 transition-colors hover:border-zinc-500 focus-within:border-accent;
+  }
+
+  label.control:first-of-type {
+    @apply max-lg:col-span-2;
+  }
+
+  .control svg {
+    @apply pointer-events-none size-[19px] text-muted;
+  }
+
+  label.control svg:first-child {
+    @apply absolute left-4;
+  }
+
+  label.control svg:last-child {
+    @apply absolute right-3 size-4;
+  }
+
+  .control input, .control select {
+    @apply h-full w-full min-w-0 appearance-none truncate rounded-[inherit] bg-transparent pr-9 pl-11 outline-none placeholder:text-muted;
+  }
+
+  .control input {
+    @apply pr-4;
+  }
+
+  button.control {
+    @apply gap-2 hover:bg-white/10;
+  }
+
+  .sort {
+    @apply relative flex items-center gap-2 text-sm font-semibold text-muted hover:text-zinc-200;
+  }
+
+  .sort select {
+    @apply h-9 appearance-none bg-transparent pr-5;
+    field-sizing: content;
+  }
+
+  .sort svg:last-child {
+    @apply pointer-events-none absolute right-0;
+  }
+
+  .players {
+    @apply grid gap-5;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 335px), 1fr));
+  }
+
+  .panel, .player-card {
+    @apply rounded-2xl border border-line bg-surface p-5;
+  }
+
+  .player-card {
+    @apply flex h-full flex-col transition-colors hover:border-zinc-600;
+  }
+
+  .avatar {
+    @apply size-15 shrink-0 rounded-full ring-1 ring-inset ring-white/15;
+    background-image: url('/avatars.webp');
+    background-size: 300% 200%;
+  }
+
+  .rank {
+    @apply mt-1 flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-muted;
+  }
+
+  .medal {
+    @apply absolute top-1/2 -right-1 grid size-16 -translate-y-1/2;
+  }
+
+  .medal img {
+    grid-area: 1 / 1;
+  }
+
+  .like {
+    @apply min-h-9 shrink-0 border border-accent/20 bg-accent/8 px-3.5 text-accent
+      hover:bg-accent/15 aria-pressed:bg-accent aria-pressed:text-black;
+  }
+
+  .auth {
+    @apply max-w-md text-center sm:mt-6;
+  }
+
+  .profile {
+    @apply max-w-3xl;
+  }
+
+  form {
+    @apply text-sm font-semibold;
+  }
+
+  form .panel, form.panel {
+    @apply sm:p-6;
+  }
+
+  .field {
+    @apply mt-2 block w-full min-w-0 rounded-[10px] border border-zinc-700 bg-[#111216] px-3 py-3
+      font-medium text-zinc-100 placeholder:text-zinc-500 hover:border-zinc-500 focus:border-accent focus:outline-none;
+  }
+}
+
+@media (width < 768px) {
+  .banner {
+    min-height: 190px;
+    padding: 22px;
+    background-position: center, 65% 20%;
+  }
+
+  .banner h1 {
+    max-width: 62%;
+  }
+
+  .banner p {
+    font-size: 14px;
+    max-width: 65%;
+  }
+}
+
+@media (width < 560px) {
+  .navigation button {
+    font-size: 13px;
+    gap: 4px;
+  }
+
+  .navigation svg {
+    display: none;
+  }
+
+  .banner {
+    background-image:
+      linear-gradient(90deg, #121417f5, #121417a6 44%, transparent 90%),
+      url('/juggernaut.webp');
+    background-position: center, 50% center;
+  }
+
+  .filters {
+    gap: 8px;
+    margin-block: 14px 22px;
+  }
+
+  .control select {
+    padding-inline: 10px 24px;
+    font-size: 13px;
+  }
+
+  label.control:has(select) svg:first-child {
+    display: none;
+  }
+
+  label.control svg:last-child {
+    right: 7px;
+  }
+
+  .player-card {
+    padding: 16px;
+  }
+}
+
+@media (width < 370px) {
+  .avatar, .medal {
+    width: 48px;
+    height: 48px;
+  }
+
+  .player-card header {
+    gap: 8px;
+    padding-right: 48px;
+  }
+
+  .player-card h3 {
+    font-size: 17px;
+  }
+
+  .banner {
+    padding: 16px;
+  }
+
+  .banner h1 {
+    font-size: 27px;
+  }
+}

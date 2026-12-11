@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Heart, LogIn, Search, UserRound } from 'lucide-react'
 import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 import AuthPage from '../pages/AuthPage'
@@ -6,8 +7,6 @@ import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
 import ProfilePage from '../pages/ProfilePage'
 import type { Profile } from '../pages/ProfilePage'
-
-const navButton = 'rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 aria-pressed:bg-slate-800 aria-pressed:text-slate-50 focus-visible:outline-2 focus-visible:outline-orange-400'
 
 export default function App() {
   const [page, setPage] = useState('discovery')
@@ -34,26 +33,28 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-950 text-slate-50 [color-scheme:dark]">
-      <header className="border-b border-slate-800">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-8">
-          <span className="text-xl font-bold tracking-tight">
-            Party<span className="text-orange-400">Up</span>
-          </span>
-          <nav aria-label="Разделы" className="flex flex-wrap gap-1">
-            <button type="button" className={navButton} aria-pressed={page === 'discovery'} onClick={() => setPage('discovery')}>
-              Поиск
+    <>
+      <header className="border-b border-line bg-[#111215]">
+        <div className="wrapper flex flex-wrap items-center justify-between">
+          <button type="button" className="brand" onClick={() => setPage('discovery')}>
+            <img src="/partyup.svg" alt="" className="size-9" />
+            <span>Party<span className="text-accent">Up</span></span>
+          </button>
+          <nav aria-label="Разделы" className="navigation">
+            <button type="button" aria-pressed={page === 'discovery'} onClick={() => setPage('discovery')}>
+              <Search size={19} /> Поиск
             </button>
-            <button type="button" className={navButton} aria-pressed={page === 'likes'} onClick={() => setPage('likes')}>
-              Лайки и мэтчи ({matches.length})
+            <button type="button" aria-pressed={page === 'likes'} onClick={() => setPage('likes')}>
+              <Heart size={19} /> Лайки и мэтчи
+              {matches.length > 0 && <span className="count">{matches.length}</span>}
             </button>
-            <button type="button" className={navButton} aria-pressed={page === 'profile'} onClick={() => setPage('profile')}>
-              Моя анкета
-            </button>
-            <button type="button" className={navButton} aria-pressed={page === 'auth'} onClick={() => setPage('auth')}>
-              Войти
+            <button type="button" aria-pressed={page === 'profile'} onClick={() => setPage('profile')}>
+              <UserRound size={19} /> Моя анкета
             </button>
           </nav>
+          <button type="button" className="primary" aria-pressed={page === 'auth'} onClick={() => setPage('auth')}>
+            <LogIn size={18} /> Войти
+          </button>
         </div>
       </header>
 
@@ -72,6 +73,6 @@ export default function App() {
       {page === 'auth' && (
         <AuthPage onRegister={(steamUrl) => setProfile((previous) => ({ ...previous, steamUrl }))} />
       )}
-    </div>
+    </>
   )
 }

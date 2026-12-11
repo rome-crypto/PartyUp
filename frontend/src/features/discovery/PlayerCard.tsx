@@ -1,3 +1,4 @@
+import { Cross, Globe2, Heart, Languages, Shield, Sword, Swords, WandSparkles } from 'lucide-react'
 import RankMedal from '../../shared/ui/RankMedal'
 import steamIcon from '../../shared/ui/steam.svg'
 import type { Player } from './players'
@@ -10,67 +11,67 @@ type Props = {
   onToggleLike: (id: string) => void
 }
 
+const roles = {
+  'Керри': { icon: Swords, style: 'bg-red-400/10 text-red-300' },
+  'Мид': { icon: Sword, style: 'bg-amber-400/10 text-amber-300' },
+  'Оффлейн': { icon: Shield, style: 'bg-sky-400/10 text-sky-300' },
+  'Поддержка': { icon: WandSparkles, style: 'bg-violet-400/12 text-violet-300' },
+  'Полная поддержка': { icon: Cross, style: 'bg-teal-400/10 text-teal-300' },
+}
+
 export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggleLike }: Props) {
   return (
-    <article className="flex h-full flex-col gap-5 rounded-2xl border border-slate-800 bg-slate-900 p-5">
-      <header className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className={`grid size-12 shrink-0 place-items-center rounded-xl font-mono text-lg font-bold ${player.avatarStyle}`}
-        >
-          {player.nickname.slice(0, 2).toUpperCase()}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="break-words text-lg font-semibold text-slate-50">{player.nickname}</h3>
+    <article className="player-card">
+      <header className="relative flex items-center gap-3.5 pr-14">
+        <span className="avatar" style={{ backgroundPosition: player.avatarPosition }} />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="min-w-0 text-xl font-extrabold tracking-tight wrap-anywhere">{player.nickname}</h3>
+            {steamUrl && (
+              <a
+                href={steamUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Профиль Steam игрока ${player.nickname}`}
+                title="Открыть профиль Steam"
+                className="shrink-0 rounded-full bg-sky-700 hover:bg-sky-500"
+              >
+                <img src={steamIcon} alt="" className="size-8" />
+              </a>
+            )}
+          </div>
           <RankMedal mmr={player.mmr} />
         </div>
-        {steamUrl && (
-          <a
-            href={steamUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Профиль Steam игрока ${player.nickname}`}
-            title="Открыть профиль Steam"
-            className="grid size-12 shrink-0 place-items-center rounded-lg border border-slate-700 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-orange-400"
-          >
-            <img src={steamIcon} alt="" className="size-8" />
-          </a>
-        )}
       </header>
 
-      <p className="flex-1 text-sm leading-6 text-slate-300">{player.bio}</p>
-
-      <ul className="flex flex-wrap gap-2" aria-label="Игровые позиции">
-        {player.positions.map((position) => (
-          <li key={position} className="rounded-full bg-slate-800 px-3 py-1 text-xs font-medium text-slate-100">
-            {position}
-          </li>
-        ))}
+      <ul className="mt-4 flex flex-wrap gap-2" aria-label="Игровые позиции">
+        {player.positions.map((position) => {
+          const { icon: Icon, style } = roles[position]
+          return (
+            <li key={position} className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold ${style}`}>
+              <Icon size={15} /> {position}
+            </li>
+          )
+        })}
       </ul>
+      <p className="my-4 flex-1 text-[15px] leading-relaxed text-zinc-300">{player.bio}</p>
 
-      <dl className="grid grid-cols-2 gap-3 border-t border-slate-800 pt-4 text-sm">
-        <div>
-          <dt className="text-slate-400">Регион</dt>
-          <dd className="mt-1 text-slate-100">{player.region}</dd>
+      <footer className="flex items-center justify-between gap-2 border-t border-line pt-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-muted">
+          <span className="inline-flex items-center gap-1.5"><Globe2 size={16} /> {player.region}</span>
+          <span className="inline-flex items-center gap-1.5"><Languages size={16} /> {player.language}</span>
         </div>
-        <div>
-          <dt className="text-slate-400">Язык</dt>
-          <dd className="mt-1 text-slate-100">{player.language}</dd>
-        </div>
-      </dl>
-
-      <footer className="flex flex-wrap items-center gap-3">
         <button
           type="button"
+          className="like"
           onClick={() => onToggleLike(player.id)}
-          data-liked={liked}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400 data-[liked=true]:border-orange-400 data-[liked=true]:text-orange-300"
+          aria-pressed={liked}
+          aria-label={`${liked ? 'Снять лайк' : 'Поставить лайк'} — ${player.nickname}`}
+          title={liked ? 'Снять лайк' : 'Поставить лайк'}
         >
-          {liked ? 'Снять лайк' : 'Поставить лайк'}
+          <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
+          <span role="status">{showMatch ? 'У вас мэтч' : liked ? 'Снять лайк' : 'Лайк'}</span>
         </button>
-        <span role="status" className="text-sm font-medium text-emerald-300">
-          {showMatch && 'У вас мэтч'}
-        </span>
       </footer>
     </article>
   )

@@ -77,6 +77,20 @@ async def update_my_profile(
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
 
+    preference_updates = (
+        data.preferences.model_dump(exclude_unset=True) if data.preferences is not None else {}
+    )
+    if data.preferences is not None:
+        current_preferences = profile.preferences
+        mmr_min = preference_updates.get(
+            "mmr_min", current_preferences.mmr_min if current_preferences is not None else None
+        )
+        mmr_max = preference_updates.get(
+            "mmr_max", current_preferences.mmr_max if current_preferences is not None else None
+        )
+        if mmr_min is not None and mmr_max is not None and mmr_min > mmr_max:
+            raise HTTPException(status_code=422, detail="mmr_min must not exceed mmr_max")
+
     values = data.model_dump(exclude_unset=True, exclude={"role_codes", "preferences"})
     for key, value in values.items():
         setattr(profile, key, value)
@@ -94,7 +108,7 @@ async def update_my_profile(
     if data.preferences is not None:
         if profile.preferences is None:
             profile.preferences = PlayerPreference(profile_id=profile.id)
-        for key, value in data.preferences.model_dump(exclude_unset=True).items():
+        for key, value in preference_updates.items():
             setattr(profile.preferences, key, value)
 
     await session.commit()

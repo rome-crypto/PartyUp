@@ -32,6 +32,7 @@ backend/app/api/v1/router.py подключает функциональные �
 
 | Модуль | Ответственность |
 | --- | --- |
+| abuse | Общие ограничения частоты запросов |
 | auth | Регистрация, вход и выход |
 | accounts | Чтение и удаление текущего аккаунта |
 | profiles | Создание, редактирование и просмотр анкет и игровых предпочтений |
@@ -44,7 +45,7 @@ backend/app/api/v1/router.py подключает функциональные �
 
 ## Доступ к данным и миграции
 
-Модели SQLAlchemy находятся в backend/app/modules/*/models.py. Подключение к PostgreSQL и базовая metadata находятся в backend/app/db/. Миграции Alembic — в backend/migrations/versions/; при запуске API через Compose выполняется alembic upgrade head.
+Модели SQLAlchemy находятся в backend/app/modules/*/models.py. Подключение к PostgreSQL и базовая metadata находятся в backend/app/db/. Миграции Alembic — в backend/migrations/versions/; при запуске API через Compose выполняется alembic upgrade head. Модуль abuse хранит HMAC-ключи счётчиков фиксированных окон в PostgreSQL, чтобы лимиты были общими для процессов API; просроченные счётчики периодически удаляются.
 
 Ключевые ограничения данных заданы внешними ключами, уникальностью и check constraints. Удаление аккаунта каскадно удаляет его профиль и связанные с ним записи согласно FK в миграциях.
 
@@ -56,6 +57,7 @@ backend/app/api/v1/router.py подключает функциональные �
 - Защищённые маршруты требуют заголовок Authorization: Bearer <token>.
 - Время жизни access token по умолчанию — 60 минут.
 - CORS разрешает origin, заданный FRONTEND_URL.
+- Авторизация, лайки, жалобы и чат возвращают 429 с Retry-After при превышении общего лимита.
 
 ## Границы и текущие ограничения
 

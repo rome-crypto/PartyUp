@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import PlayerBlock, PlayerProfile, PlayerReport
@@ -117,6 +118,13 @@ async def report_profile(
     )
     if target_exists is None:
         raise HTTPException(status_code=404, detail="Player profile not found")
+    await enforce_rate_limit(
+        session,
+        scope="player-reports",
+        subject=str(actor.id),
+        limit=5,
+        window=timedelta(hours=1),
+    )
     report = PlayerReport(
         reporter_profile_id=actor.id,
         reported_profile_id=payload.profile_id,

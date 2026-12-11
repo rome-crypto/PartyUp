@@ -15,6 +15,8 @@ class PreferencesUpdate(BaseModel):
     def valid_range(self) -> PreferencesUpdate:
         if self.mmr_min is not None and self.mmr_max is not None and self.mmr_min > self.mmr_max:
             raise ValueError("mmr_min must not exceed mmr_max")
+        if "mic_required" in self.model_fields_set and self.mic_required is None:
+            raise ValueError("mic_required cannot be null")
         return self
 
 
@@ -32,6 +34,13 @@ class ProfileUpdate(BaseModel):
     is_searching: bool | None = None
     role_codes: list[str] | None = None
     preferences: PreferencesUpdate | None = None
+
+    @model_validator(mode="after")
+    def reject_null_non_nullable_fields(self) -> ProfileUpdate:
+        for field in ("nickname", "is_searching"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
 
 
 class PreferencesRead(BaseModel):

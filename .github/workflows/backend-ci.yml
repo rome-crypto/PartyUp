@@ -38,6 +38,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://partyup:partyup_test_password@localhost:5432/partyup
       DEBUG: false
       JWT_SECRET_KEY: test-only-ci-secret-with-at-least-32-characters
+      POSTGRES_PASSWORD: partyup_ci_password
 
     steps:
       - name: Checkout repository
@@ -66,3 +67,12 @@ jobs:
 
       - name: Run tests
         run: pytest -v
+
+      - name: Smoke-test Docker Compose
+        run: |
+          docker compose --env-file .env.example -p partyup-ci up --build --detach
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/api/v1/health
+
+      - name: Clean up Docker Compose
+        if: always()
+        run: docker compose --env-file .env.example -p partyup-ci down --volumes

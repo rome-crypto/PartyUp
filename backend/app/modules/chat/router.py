@@ -1,12 +1,13 @@
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import ChatMessage, PlayerBlock, PlayerMatch, PlayerProfile
@@ -83,7 +84,9 @@ async def read_messages(
     if before is not None:
         query = query.where(ChatMessage.created_at < before)
     messages = (
-        await session.scalars(query.order_by(ChatMessage.created_at.desc()).limit(limit))
+        await session.scalars(
+            query.order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)
+        )
     ).all()
     return list(reversed(messages))
 
@@ -96,15 +99,13 @@ async def send_message(
     session: AsyncSession = Depends(get_db),
 ) -> ChatMessage:
     _, profile = await _authorized_match(session, user, match_id)
-    cutoff = datetime.now(UTC) - timedelta(minutes=1)
-    recent_count = await session.scalar(
-        select(func.count(ChatMessage.id)).where(
-            ChatMessage.sender_profile_id == profile.id,
-            ChatMessage.created_at >= cutoff,
-        )
+    await enforce_rate_limit(
+        session,
+        scope="chat-messages",
+        subject=str(profile.id),
+        limit=20,
+        window=timedelta(minutes=1),
     )
-    if recent_count is not None and recent_count >= 20:
-        raise HTTPException(status_code=429, detail="Message rate limit exceeded")
 
     message = ChatMessage(
         match_id=match_id,

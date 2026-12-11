@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -14,6 +14,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import TokenSession, User
 from app.modules.auth.dependencies import get_current_user
 
@@ -33,9 +34,21 @@ class TokenResponse(BaseModel):
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register(payload: Credentials, session: AsyncSession = Depends(get_db)) -> TokenResponse:
+async def register(
+    payload: Credentials,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> TokenResponse:
     from app.core.config import settings
 
+    client_ip = request.client.host if request.client is not None else "unknown"
+    await enforce_rate_limit(
+        session,
+        scope="auth-register-ip",
+        subject=client_ip,
+        limit=5,
+        window=timedelta(minutes=10),
+    )
     email = str(payload.email).strip().lower()
     if await session.scalar(select(User.id).where(User.email == email)) is not None:
         raise HTTPException(status_code=409, detail="Email is already registered")
@@ -60,10 +73,29 @@ async def register(payload: Credentials, session: AsyncSession = Depends(get_db)
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(payload: Credentials, session: AsyncSession = Depends(get_db)) -> TokenResponse:
+async def login(
+    payload: Credentials,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> TokenResponse:
     from app.core.config import settings
 
+    client_ip = request.client.host if request.client is not None else "unknown"
+    await enforce_rate_limit(
+        session,
+        scope="auth-login-ip",
+        subject=client_ip,
+        limit=10,
+        window=timedelta(minutes=1),
+    )
     email = str(payload.email).strip().lower()
+    await enforce_rate_limit(
+        session,
+        scope="auth-login-email-ip",
+        subject=f"{email}:{client_ip}",
+        limit=20,
+        window=timedelta(minutes=15),
+    )
     user = await session.scalar(select(User).where(User.email == email))
     if (
         user is None

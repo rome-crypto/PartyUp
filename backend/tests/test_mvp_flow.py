@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -5,10 +7,15 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
+def _unique_test_ip(suffix: str) -> str:
+    return f"2001:db8:{':'.join(suffix[index : index + 4] for index in range(0, 24, 4))}"
+
+
 def test_core_user_journey() -> None:
-    client = TestClient(app)
-    client.__enter__()
     suffix = uuid4().hex
+    client_ip = _unique_test_ip(suffix)
+    client = TestClient(app, client=(client_ip, 50000))
+    client.__enter__()
     users: list[tuple[str, str]] = []
 
     def register(name: str) -> tuple[str, str]:
@@ -82,6 +89,25 @@ def test_core_user_journey() -> None:
             == 409
         )
 
+        invalid_partial_range = client.put(
+            "/api/v1/profiles/me",
+            headers=headers_a,
+            json={"preferences": {"mmr_min": 3500}},
+        )
+        assert invalid_partial_range.status_code == 422
+        invalid_null_updates = [
+            {"nickname": None},
+            {"is_searching": None},
+            {"preferences": {"mic_required": None}},
+        ]
+        for payload in invalid_null_updates:
+            response = client.put("/api/v1/profiles/me", headers=headers_a, json=payload)
+            assert response.status_code == 422
+        unchanged_profile = client.get("/api/v1/profiles/me", headers=headers_a).json()
+        assert unchanged_profile["nickname"] == "Player A"
+        assert unchanged_profile["preferences"]["mmr_min"] == 2000
+        assert unchanged_profile["preferences"]["mmr_max"] == 3000
+
         search = client.get(
             "/api/v1/discovery?region=EU%20West&language=English&mmr_min=2000",
             headers=headers_a,
@@ -100,6 +126,11 @@ def test_core_user_journey() -> None:
         repeated_like = client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
         assert repeated_like.status_code == 200
         assert repeated_like.json()["match_id"] == match_id
+        for _ in range(28):
+            repeated_like = client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
+            assert repeated_like.status_code == 200
+        rate_limited_like = client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
+        assert rate_limited_like.status_code == 429
         assert (
             client.get(f"/api/v1/matches/{match_id}/messages", headers=headers_c).status_code == 404
         )
@@ -110,17 +141,37 @@ def test_core_user_journey() -> None:
             json={"body": "Hi, want to play?"},
         )
         assert sent.status_code == 201, sent.text
+        for index in range(19):
+            repeated_message = client.post(
+                f"/api/v1/matches/{match_id}/messages",
+                headers=headers_a,
+                json={"body": f"Message {index}"},
+            )
+            assert repeated_message.status_code == 201, repeated_message.text
+        rate_limited_message = client.post(
+            f"/api/v1/matches/{match_id}/messages",
+            headers=headers_a,
+            json={"body": "This message exceeds the limit"},
+        )
+        assert rate_limited_message.status_code == 429
         history = client.get(f"/api/v1/matches/{match_id}/messages", headers=headers_b)
         assert history.status_code == 200
-        assert history.json()[0]["body"] == "Hi, want to play?"
+        assert any(message["body"] == "Hi, want to play?" for message in history.json())
 
-        report = client.post(
+        for index in range(5):
+            report = client.post(
+                "/api/v1/reports",
+                headers=headers_a,
+                json={"profile_id": profile_b_id, "reason": f"Test report {index}"},
+            )
+            assert report.status_code == 201, report.text
+        rate_limited_report = client.post(
             "/api/v1/reports",
             headers=headers_a,
-            json={"profile_id": profile_b_id, "reason": "Test report"},
+            json={"profile_id": profile_b_id, "reason": "One more report"},
         )
-        assert report.status_code == 201
-        assert len(client.get("/api/v1/reports/mine", headers=headers_a).json()) == 1
+        assert rate_limited_report.status_code == 429
+        assert len(client.get("/api/v1/reports/mine", headers=headers_a).json()) == 5
 
         blocked = client.put(f"/api/v1/blocks/{profile_b_id}", headers=headers_a)
         assert blocked.status_code == 204
@@ -147,4 +198,91 @@ def test_core_user_journey() -> None:
     finally:
         for _, token in users:
             client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+        client.__exit__(None, None, None)
+
+
+def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> None:
+    suffix = uuid4().hex
+    tokens: list[str] = []
+    client_ip = _unique_test_ip(suffix)
+    client = TestClient(app, client=(client_ip, 50000))
+    client.__enter__()
+
+    def register(name: str) -> str:
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"{name}-{suffix}@example.test",
+                "password": "correct-horse-battery-staple",
+            },
+        )
+        assert response.status_code == 201, response.text
+        token = response.json()["access_token"]
+        tokens.append(token)
+        return token
+
+    try:
+        token_a = register("parallel-a")
+        token_b = register("parallel-b")
+        headers_a = {"Authorization": f"Bearer {token_a}"}
+        headers_b = {"Authorization": f"Bearer {token_b}"}
+        profile_a = client.post(
+            "/api/v1/profiles/me",
+            headers=headers_a,
+            json={"nickname": "Parallel A"},
+        )
+        profile_b = client.post(
+            "/api/v1/profiles/me",
+            headers=headers_b,
+            json={"nickname": "Parallel B"},
+        )
+        assert profile_a.status_code == 201, profile_a.text
+        assert profile_b.status_code == 201, profile_b.text
+        profile_a_id = profile_a.json()["id"]
+        profile_b_id = profile_b.json()["id"]
+
+        like_barrier = Barrier(2)
+
+        def send_like(request: tuple[str, dict[str, str]]) -> object:
+            like_barrier.wait(timeout=10)
+            return client.post(
+                f"/api/v1/matches/likes/{request[0]}",
+                headers=request[1],
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            likes = list(
+                executor.map(
+                    send_like,
+                    [(profile_b_id, headers_a), (profile_a_id, headers_b)],
+                )
+            )
+        assert [response.status_code for response in likes] == [200, 200]
+        matches = client.get("/api/v1/matches", headers=headers_a)
+        assert matches.status_code == 200, matches.text
+        assert len(matches.json()) == 1
+        match_id = matches.json()[0]["id"]
+
+        message_url = f"/api/v1/matches/{match_id}/messages"
+        message_barrier = Barrier(21)
+
+        def send_parallel_message(index: int) -> object:
+            message_barrier.wait(timeout=10)
+            return client.post(
+                message_url,
+                headers=headers_a,
+                json={"body": f"Parallel message {index}"},
+            )
+
+        with ThreadPoolExecutor(max_workers=21) as executor:
+            messages = list(executor.map(send_parallel_message, range(21)))
+        statuses = [response.status_code for response in messages]
+        assert statuses.count(201) == 20
+        assert statuses.count(429) == 1
+    finally:
+        for token in tokens:
+            client.delete(
+                "/api/v1/accounts/me",
+                headers={"Authorization": f"Bearer {token}"},
+            )
         client.__exit__(None, None, None)

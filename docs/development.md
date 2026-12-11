@@ -12,10 +12,10 @@ Compose-файл находится в backend/compose.yaml.
 
 1. Перейдите в backend/.
 2. Скопируйте .env.example в .env.
-3. Замените POSTGRES_PASSWORD и задайте JWT_SECRET_KEY не короче 32 символов.
+3. Задайте отдельные случайные значения для POSTGRES_PASSWORD и JWT_SECRET_KEY. Шаблон оставляет их пустыми, а Compose завершится с ошибкой, если значения не заданы. `openssl rand -hex 32` генерирует подходящий секрет.
 4. Запустите docker compose --env-file .env up --build.
 
-API будет доступен на порту 8000, PostgreSQL — на порту 5433 с хоста. В контейнерной сети API подключается к PostgreSQL по адресу сервиса db. Перед запуском FastAPI применяет миграции Alembic.
+API будет доступен на порту 8000, PostgreSQL — на порту 5433 только на локальном loopback-интерфейсе. В контейнерной сети API подключается к PostgreSQL по адресу сервиса db. Перед запуском FastAPI применяет миграции Alembic.
 
 Остановить контейнеры: docker compose down. Данные остаются в volume postgres_data. Удаление volume командой docker compose down -v уничтожит локальную БД.
 
@@ -31,7 +31,7 @@ API будет доступен на порту 8000, PostgreSQL — на пор
 | DEBUG | Режим отладки приложения |
 | FRONTEND_URL | Разрешённый CORS origin; по умолчанию http://localhost:5173 |
 
-Файл .env не следует коммитить. Не используйте локальный примерный секрет в общедоступном окружении. Для тестов задавайте отдельную тестовую базу в DATABASE_URL.
+Файл .env не следует коммитить. Используйте URL-безопасный hex-пароль, поскольку Compose формирует из него DATABASE_URL. Для тестов задавайте отдельную тестовую базу и секреты в DATABASE_URL и JWT_SECRET_KEY.
 
 ## Запуск frontend
 
@@ -69,7 +69,7 @@ Workflow-файлы находятся в .github/workflows/.
 
 | Workflow | Проверки |
 | --- | --- |
-| backend-ci.yml | Python 3.14, PostgreSQL 17, Ruff lint, формат, alembic upgrade head, pytest -v |
+| backend-ci.yml | Python 3.14, PostgreSQL 17, Ruff lint/format, alembic upgrade head, pytest -v, Docker Compose health smoke check |
 | frontend-ci.yml | Node.js 22, npm ci, проверка типов TypeScript и production build |
 
 Frontend workflow запускает сборку, но не тесты: в текущем frontend/package.json нет test script или зависимости Vitest.

@@ -1,4 +1,4 @@
-import { Cross, Globe2, Heart, Languages, Shield, Sword, Swords, WandSparkles } from 'lucide-react'
+import { Cross, Flag, Globe2, Heart, Languages, Shield, Sword, Swords, WandSparkles } from 'lucide-react'
 import RankMedal from '../../shared/ui/RankMedal'
 import steamIcon from '../../shared/ui/steam.svg'
 import type { Player } from './players'
@@ -9,6 +9,7 @@ type Props = {
   showMatch?: boolean
   steamUrl?: string
   onToggleLike: (id: string) => void
+  onReport: (player: Player) => void
 }
 
 const roles = {
@@ -19,7 +20,7 @@ const roles = {
   'Полная поддержка': { icon: Cross, style: 'bg-teal-400/10 text-teal-300' },
 }
 
-export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggleLike }: Props) {
+export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggleLike, onReport }: Props) {
   return (
     <article className="player-card">
       <header className="relative flex items-center gap-3.5 pr-14">
@@ -56,14 +57,24 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggl
       </ul>
       <p className="my-4 flex-1 text-[15px] leading-relaxed text-zinc-300">{player.bio}</p>
 
-      <footer className="flex items-center justify-between gap-2 border-t border-line pt-4">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-muted">
+      <footer className="flex items-center justify-between gap-2 border-t border-line pt-4 max-[370px]:flex-wrap">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-muted max-[370px]:basis-full">
           <span className="inline-flex items-center gap-1.5"><Globe2 size={16} /> {player.region}</span>
           <span className="inline-flex items-center gap-1.5"><Languages size={16} /> {player.language}</span>
         </div>
         <button
           type="button"
-          className="like"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-red-400/10 hover:text-red-300"
+          aria-label={`Пожаловаться на ${player.nickname}`}
+          aria-haspopup="dialog"
+          title="Пожаловаться"
+          onClick={() => onReport(player)}
+        >
+          <Flag size={17} />
+        </button>
+        <button
+          type="button"
+          className="like max-[370px]:flex-1"
           onClick={() => onToggleLike(player.id)}
           aria-pressed={liked}
           aria-label={`${liked ? 'Снять лайк' : 'Поставить лайк'} — ${player.nickname}`}

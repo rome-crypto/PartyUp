@@ -9,21 +9,33 @@ type Props = {
   likedIds: string[]
   matches: Player[]
   onToggleLike: (id: string) => void
+  onReport: (player: Player) => void
 }
 
-export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props) {
+export default function DiscoveryPage({ likedIds, matches, onToggleLike, onReport }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
   const [language, setLanguage] = useState('')
+  const [minMmr, setMinMmr] = useState('')
+  const [maxMmr, setMaxMmr] = useState('')
   const [sort, setSort] = useState('')
   const search = nickname.trim().toLowerCase()
+
+  let mmrError = ''
+  if (!/^\d*$/.test(minMmr) || !/^\d*$/.test(maxMmr)) {
+    mmrError = 'Введи MMR целыми числами от 0.'
+  } else if (minMmr && maxMmr && Number(minMmr) > Number(maxMmr)) {
+    mmrError = 'Минимальный MMR не может быть больше максимального.'
+  }
 
   const results = players.filter((player) =>
     player.nickname.toLowerCase().includes(search)
     && (!position || player.positions.some((role) => role === position))
     && (!region || player.region === region)
-    && (!language || player.language === language),
+    && (!language || player.language === language)
+    && (!minMmr || player.mmr >= Number(minMmr))
+    && (!maxMmr || player.mmr <= Number(maxMmr)),
   )
 
   if (sort === 'high') results.sort((a, b) => b.mmr - a.mmr)
@@ -34,6 +46,8 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
     setPosition('')
     setRegion('')
     setLanguage('')
+    setMinMmr('')
+    setMaxMmr('')
   }
 
   return (
@@ -43,7 +57,7 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
           <img src="/dota.svg" alt="" className="size-5" /> DOTA 2
         </div>
         <h1 className="my-3">Поиск тиммейтов</h1>
-        <p>Найди игроков по позиции, региону и языку общения.</p>
+        <p>Найди игроков по MMR, позиции, региону и языку общения.</p>
       </div>
 
       <fieldset className="filters">
@@ -53,11 +67,33 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
           <input
             type="search"
             aria-label="Никнейм"
-            placeholder="Поиск по никнейму"
+            placeholder="Никнейм"
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
           />
         </label>
+        <div className="control mmr-filter" role="group" aria-label="Диапазон MMR">
+          <span>MMR</span>
+          <input
+            inputMode="numeric"
+            aria-label="Минимальный MMR"
+            aria-invalid={Boolean(mmrError)}
+            aria-describedby={mmrError ? 'mmr-error' : undefined}
+            placeholder="От"
+            value={minMmr}
+            onChange={(event) => setMinMmr(event.target.value)}
+          />
+          <span aria-hidden="true">–</span>
+          <input
+            inputMode="numeric"
+            aria-label="Максимальный MMR"
+            aria-invalid={Boolean(mmrError)}
+            aria-describedby={mmrError ? 'mmr-error' : undefined}
+            placeholder="До"
+            value={maxMmr}
+            onChange={(event) => setMaxMmr(event.target.value)}
+          />
+        </div>
         <label className="control">
           <Swords />
           <select aria-label="Позиция" value={position} onChange={(event) => setPosition(event.target.value)}>
@@ -88,7 +124,10 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
         </button>
       </fieldset>
 
-      <section aria-labelledby="results-heading">
+      {mmrError && (
+        <p id="mmr-error" role="alert" className="text-sm text-orange-300">{mmrError}</p>
+      )}
+      <section hidden={Boolean(mmrError)} aria-labelledby="results-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 id="results-heading">
             Анкеты игроков <span className="count" role="status">{results.length}</span>
@@ -113,12 +152,12 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
                   liked={likedIds.includes(player.id)}
                   showMatch={matches.some((match) => match.id === player.id)}
                   onToggleLike={onToggleLike}
+                  onReport={onReport}
                 />
               </li>
             ))}
           </ul>
         ) : (
-
           <div className="panel flex flex-col items-center gap-4 py-10 text-center">
             <SearchX size={32} className="text-muted" />
             <p>По этим фильтрам никого не нашли.</p>

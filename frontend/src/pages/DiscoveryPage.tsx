@@ -1,10 +1,9 @@
+import { ArrowDownUp, ChevronDown, Globe2, Languages, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
 import { useState } from 'react'
 import PlayerCard from '../features/discovery/PlayerCard'
 import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 import { languages, positions, regions } from '../shared/profileOptions'
-
-const fieldClass = 'mt-2 h-11 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400'
 
 type Props = {
   likedIds: string[]
@@ -17,14 +16,18 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
   const [language, setLanguage] = useState('')
+  const [sort, setSort] = useState('')
   const search = nickname.trim().toLowerCase()
 
   const results = players.filter((player) =>
     player.nickname.toLowerCase().includes(search)
-    && (!position || player.positions.includes(position))
+    && (!position || player.positions.some((role) => role === position))
     && (!region || player.region === region)
     && (!language || player.language === language),
   )
+
+  if (sort === 'high') results.sort((a, b) => b.mmr - a.mmr)
+  if (sort === 'low') results.sort((a, b) => a.mmr - b.mmr)
 
   function resetFilters() {
     setNickname('')
@@ -34,67 +37,75 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8 sm:py-14">
-      <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">Поиск тиммейтов</h1>
-      <p className="mt-3 text-slate-300">Найди игроков в Dota 2 по позиции, региону и языку общения.</p>
-
-      <fieldset className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-        <legend className="px-2 text-sm font-semibold">Фильтры</legend>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="min-w-0 text-sm font-medium">
-            Никнейм
-            <input
-              type="search"
-              placeholder="Поиск по никнейму"
-              className={fieldClass}
-              value={nickname}
-              onChange={(event) => setNickname(event.target.value)}
-            />
-          </label>
-
-          <label className="min-w-0 text-sm font-medium">
-            Позиция
-            <select className={fieldClass} value={position} onChange={(event) => setPosition(event.target.value)}>
-              <option value="">Любая позиция</option>
-              {positions.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </label>
-
-          <label className="min-w-0 text-sm font-medium">
-            Регион
-            <select className={fieldClass} value={region} onChange={(event) => setRegion(event.target.value)}>
-              <option value="">Любой регион</option>
-              {regions.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </label>
-
-          <label className="min-w-0 text-sm font-medium">
-            Язык общения
-            <select className={fieldClass} value={language} onChange={(event) => setLanguage(event.target.value)}>
-              <option value="">Любой язык</option>
-              {languages.map((option) => <option key={option}>{option}</option>)}
-            </select>
-          </label>
+    <main className="wrapper">
+      <div className="banner">
+        <div className="flex items-center gap-2 text-sm font-extrabold tracking-[0.18em]">
+          <img src="/dota.svg" alt="" className="size-5" /> DOTA 2
         </div>
+        <h1 className="my-3">Поиск тиммейтов</h1>
+        <p>Найди игроков по позиции, региону и языку общения.</p>
+      </div>
+
+      <fieldset className="filters">
+        <legend className="sr-only">Фильтры</legend>
+        <label className="control">
+          <Search />
+          <input
+            type="search"
+            aria-label="Никнейм"
+            placeholder="Поиск по никнейму"
+            value={nickname}
+            onChange={(event) => setNickname(event.target.value)}
+          />
+        </label>
+        <label className="control">
+          <Swords />
+          <select aria-label="Позиция" value={position} onChange={(event) => setPosition(event.target.value)}>
+            <option value="">Любая позиция</option>
+            {positions.map((option) => <option key={option}>{option}</option>)}
+          </select>
+          <ChevronDown />
+        </label>
+        <label className="control">
+          <Globe2 />
+          <select aria-label="Регион" value={region} onChange={(event) => setRegion(event.target.value)}>
+            <option value="">Любой регион</option>
+            {regions.map((option) => <option key={option}>{option}</option>)}
+          </select>
+          <ChevronDown />
+        </label>
+        <label className="control">
+          <Languages />
+          <select aria-label="Язык общения" value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <option value="">Любой язык</option>
+            {languages.map((option) => <option key={option}>{option}</option>)}
+          </select>
+          <ChevronDown />
+        </label>
+        <button type="button" className="control justify-center" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
+          <RotateCcw />
+          <span className="lg:hidden">Сбросить</span>
+        </button>
       </fieldset>
 
-      <section className="mt-8" aria-labelledby="results-heading">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="results-heading" className="text-xl font-semibold">Анкеты игроков</h2>
-            <p role="status" className="mt-1 text-sm text-slate-400">Найдено: {results.length}</p>
-          </div>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
-          >
-            Сбросить фильтры
-          </button>
+      <section aria-labelledby="results-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="results-heading">
+            Анкеты игроков <span className="count" role="status">{results.length}</span>
+          </h2>
+          <label className="sort">
+            <ArrowDownUp size={16} />
+            <select aria-label="Сортировка" value={sort} onChange={(event) => setSort(event.target.value)}>
+              <option value="">По умолчанию</option>
+              <option value="high">Сначала выше MMR</option>
+              <option value="low">Сначала ниже MMR</option>
+            </select>
+            <ChevronDown size={16} />
+          </label>
         </div>
 
         {results.length > 0 ? (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="players">
             {results.map((player) => (
               <li key={player.id}>
                 <PlayerCard
@@ -107,9 +118,12 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
             ))}
           </ul>
         ) : (
-          <p className="rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-300">
-            По этим фильтрам никого не нашли. Попробуй изменить условия поиска.
-          </p>
+
+          <div className="panel flex flex-col items-center gap-4 py-10 text-center">
+            <SearchX size={32} className="text-muted" />
+            <p>По этим фильтрам никого не нашли.</p>
+            <button type="button" onClick={resetFilters} className="primary">Сбросить фильтры</button>
+          </div>
         )}
       </section>
     </main>

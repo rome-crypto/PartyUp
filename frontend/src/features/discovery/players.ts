@@ -1,14 +1,16 @@
+import type { Position } from '../../shared/profileOptions'
+
 export type Player = {
   id: string
   nickname: string
   likedYou?: boolean
   steamUrl?: string
   mmr: number
-  positions: string[]
+  positions: Position[]
   region: string
   language: string
   bio: string
-  avatarStyle: string
+  avatarPosition: string
 }
 
 const demoPlayers: Player[] = [
@@ -22,7 +24,7 @@ const demoPlayers: Player[] = [
     region: 'СНГ',
     language: 'Русский',
     bio: 'Играю по вечерам. Люблю сейвить команду и драться за Рошана под смоками.',
-    avatarStyle: 'bg-violet-950 text-violet-200',
+    avatarPosition: 'left top',
   },
   {
     id: 'iron',
@@ -33,7 +35,7 @@ const demoPlayers: Player[] = [
     region: 'Европа',
     language: 'Английский',
     bio: 'Ищу постоянную пати для рейтинга. Могу инициировать и вести командные драки.',
-    avatarStyle: 'bg-amber-950 text-amber-200',
+    avatarPosition: 'center top',
   },
   {
     id: 'ember',
@@ -45,7 +47,7 @@ const demoPlayers: Player[] = [
     region: 'СНГ',
     language: 'Русский',
     bio: 'Чаще всего на миду. Ищу игроков, которые дают инфу и готовы обсуждать ошибки.',
-    avatarStyle: 'bg-rose-950 text-rose-200',
+    avatarPosition: 'right top',
   },
   {
     id: 'mint',
@@ -56,7 +58,7 @@ const demoPlayers: Player[] = [
     region: 'Европа',
     language: 'Английский',
     bio: 'Люблю играть через вижен. Обычно свободна по выходным.',
-    avatarStyle: 'bg-emerald-950 text-emerald-200',
+    avatarPosition: 'left bottom',
   },
   {
     id: 'river',
@@ -68,7 +70,7 @@ const demoPlayers: Player[] = [
     region: 'Юго-Восточная Азия',
     language: 'Английский',
     bio: 'Люблю активную игру и ранние перемещения. Ищу пати на несколько игр подряд.',
-    avatarStyle: 'bg-sky-950 text-sky-200',
+    avatarPosition: 'center bottom',
   },
   {
     id: 'north',
@@ -79,7 +81,7 @@ const demoPlayers: Player[] = [
     region: 'СНГ',
     language: 'Русский',
     bio: 'Ищу саппорта на линию. Обычно играю после учёбы, есть микрофон.',
-    avatarStyle: 'bg-teal-950 text-teal-200',
+    avatarPosition: 'right bottom',
   },
 ]
 

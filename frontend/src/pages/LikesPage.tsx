@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import PlayerCard from '../features/discovery/PlayerCard'
 import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
@@ -22,23 +23,23 @@ export default function LikesPage({ matches, likedPlayers, onToggleLike, onOpenS
   ]
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8 sm:py-14">
+    <main className="wrapper">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">Лайки и мэтчи</h1>
+        <h1>Лайки и мэтчи</h1>
         <button
           type="button"
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-400"
+          className="secondary"
           onClick={onOpenSearch}
         >
-          Вернуться к поиску
+          <ArrowLeft size={17} /> К поиску
         </button>
       </div>
 
       {sections.map((section) => (
         <section key={section.title} aria-label={section.title} className="mt-8">
-          <h2 className="text-xl font-semibold">{section.title} ({section.players.length})</h2>
+          <h2>{section.title} <span className="count">{section.players.length}</span></h2>
           {section.players.length > 0 ? (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="players mt-4">
               {section.players.map((player) => (
                 <li key={player.id}>
                   <PlayerCard
@@ -51,7 +52,7 @@ export default function LikesPage({ matches, likedPlayers, onToggleLike, onOpenS
               ))}
             </ul>
           ) : (
-            <p className="mt-3 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">
+            <p className="panel mt-4 text-sm text-muted">
               {section.empty}
             </p>
           )}

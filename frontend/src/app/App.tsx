@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Heart, LogIn, Search, UserRound } from 'lucide-react'
 import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
+import ReportDialog from '../features/reports/ReportDialog'
 import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
@@ -12,6 +13,8 @@ export default function App() {
   const [page, setPage] = useState('discovery')
   const [profile, setProfile] = useState<Partial<Profile>>({})
   const [likedIds, setLikedIds] = useState<string[]>([])
+  const [reportTarget, setReportTarget] = useState<Player | null>(null)
+  const [reports, setReports] = useState<Record<string, string>>({})
   const likedPlayers: Player[] = []
 
   for (const id of likedIds) {
@@ -59,19 +62,33 @@ export default function App() {
       </header>
 
       {page === 'discovery' && (
-        <DiscoveryPage likedIds={likedIds} matches={matches} onToggleLike={toggleLike} />
+        <DiscoveryPage
+          likedIds={likedIds}
+          matches={matches}
+          onToggleLike={toggleLike}
+          onReport={setReportTarget}
+        />
       )}
       {page === 'likes' && (
         <LikesPage
           matches={matches}
           likedPlayers={likedPlayers}
           onToggleLike={toggleLike}
+          onReport={setReportTarget}
           onOpenSearch={() => setPage('discovery')}
         />
       )}
       {page === 'profile' && <ProfilePage profile={profile} onSave={setProfile} />}
       {page === 'auth' && (
         <AuthPage onRegister={(steamUrl) => setProfile((previous) => ({ ...previous, steamUrl }))} />
+      )}
+      {reportTarget && (
+        <ReportDialog
+          nickname={reportTarget.nickname}
+          savedReason={reports[reportTarget.id]}
+          onSave={(reason) => setReports({ ...reports, [reportTarget.id]: reason })}
+          onClose={() => setReportTarget(null)}
+        />
       )}
     </>
   )

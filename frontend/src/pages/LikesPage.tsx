@@ -7,10 +7,11 @@ type Props = {
   matches: Player[]
   likedPlayers: Player[]
   onToggleLike: (id: string) => void
+  onReport: (player: Player) => void
   onOpenSearch: () => void
 }
 
-export default function LikesPage({ matches, likedPlayers, onToggleLike, onOpenSearch }: Props) {
+export default function LikesPage({ matches, likedPlayers, onToggleLike, onReport, onOpenSearch }: Props) {
   const incomingLikes = players.filter((player) =>
     player.likedYou && !likedPlayers.some((likedPlayer) => likedPlayer.id === player.id),
   )
@@ -47,6 +48,7 @@ export default function LikesPage({ matches, likedPlayers, onToggleLike, onOpenS
                     liked={section.liked}
                     steamUrl={section.showSteam ? player.steamUrl : undefined}
                     onToggleLike={onToggleLike}
+                    onReport={onReport}
                   />
                 </li>
               ))}

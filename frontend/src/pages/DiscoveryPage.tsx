@@ -9,9 +9,10 @@ type Props = {
   likedIds: string[]
   matches: Player[]
   onToggleLike: (id: string) => void
+  onReport: (player: Player) => void
 }
 
-export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props) {
+export default function DiscoveryPage({ likedIds, matches, onToggleLike, onReport }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
@@ -151,6 +152,7 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike }: Props
                   liked={likedIds.includes(player.id)}
                   showMatch={matches.some((match) => match.id === player.id)}
                   onToggleLike={onToggleLike}
+                  onReport={onReport}
                 />
               </li>
             ))}

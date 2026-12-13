@@ -4,7 +4,7 @@ Updated: 2026-12-13
 
 ## Merged baseline
 
-The current `origin/main` baseline is `3e5d8b2` (PR #14). Its post-merge GitHub Actions run [48815042710](https://github.com/rome-crypto/PartyUp/actions/runs/48815042710) completed successfully.
+The current `origin/main` baseline is `d0b6a2f` (PR #18). Both [Backend CI](https://github.com/rome-crypto/PartyUp/actions/runs/48988307291) and [Frontend CI](https://github.com/rome-crypto/PartyUp/actions/runs/48988307295) completed successfully for this commit.
 
 | Area | Status | Evidence and remaining work |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The current `origin/main` baseline is `3e5d8b2` (PR #14). Its post-merge GitHub 
 | Frontend integration with the API | BLOCKED | The frontend remains a demo. Current work is explicitly limited to `backend/` and `docs/`. |
 | End-to-end journey through the browser UI | BLOCKED | The UI does not yet call the backend, so the complete user journey is currently verified through backend API tests only. |
 
-## Current feature branch
+## Current feature branch (not merged into `main`)
 
 | Change | Status | Verification |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ The current `origin/main` baseline is `3e5d8b2` (PR #14). Its post-merge GitHub 
 
 | Change | Status | Verification |
 | --- | --- | --- |
-| Keep search preferences private, limit Steam ID to owner/matches, validate JWT through PyJWT, stabilize chat cursors and index chat/match queries | REVIEW | Ruff lint/format pass; Alembic upgrade, including migration `ca481f7592bd`, ran against a fresh PostgreSQL 17 database; all 22 backend tests pass, including privacy, JWT, index metadata and equal-timestamp pagination cases. The Docker Compose API build started successfully and `/api/v1/health` returned `{"status":"ok"}`. The only test warning is the existing Starlette TestClient/httpx deprecation. Feature-branch CI will run after push. |
+| Keep search preferences private, limit Steam ID to owner/matches, validate JWT through PyJWT, stabilize chat cursors and index chat/match queries | DONE | Ruff lint/format pass; Alembic upgrade, including migration `ca481f7592bd`, ran against a fresh PostgreSQL 17 database; all 22 backend tests pass, including privacy, JWT, index metadata and equal-timestamp pagination cases. The Docker Compose API build started successfully and `/api/v1/health` returned `{"status":"ok"}`. The only test warning is the existing Starlette TestClient/httpx deprecation. [Feature-branch Backend CI run 49070396942](https://github.com/rome-crypto/PartyUp/actions/runs/49070396942) succeeded for commit `ee77b3d`. |
 
 ## Product limitations
 

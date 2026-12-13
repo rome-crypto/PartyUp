@@ -65,6 +65,7 @@ class PlayerProfile(Base):
     age: Mapped[int | None] = mapped_column(Integer)
     language: Mapped[str | None] = mapped_column(String(16))
     play_style: Mapped[str | None] = mapped_column(String(100))
+    has_microphone: Mapped[bool | None] = mapped_column(Boolean)
     steam_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     mmr: Mapped[int | None] = mapped_column(Integer)
     rank: Mapped[str | None] = mapped_column(String(32))

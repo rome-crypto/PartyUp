@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -23,6 +24,24 @@ async def _profile_query(session: AsyncSession, user_id: UUID) -> PlayerProfile 
         )
     )
     return result.scalar_one_or_none()
+
+
+async def _commit_profile(
+    session: AsyncSession, *, steam_id: str | None, profile_id: UUID | None
+) -> None:
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if steam_id is not None:
+            query = select(PlayerProfile.id).where(PlayerProfile.steam_id == steam_id)
+            if profile_id is not None:
+                query = query.where(PlayerProfile.id != profile_id)
+            if await session.scalar(query) is not None:
+                raise HTTPException(
+                    status_code=409, detail="Steam ID is already linked to another profile"
+                ) from exc
+        raise HTTPException(status_code=409, detail="Profile conflicts with existing data") from exc
 
 
 @router.get("/me", response_model=ProfileRead)
@@ -63,7 +82,7 @@ async def create_my_profile(
     if data.preferences is not None:
         profile.preferences = PlayerPreference(**data.preferences.model_dump(exclude_unset=True))
 
-    await session.commit()
+    await _commit_profile(session, steam_id=profile.steam_id, profile_id=None)
     return await _profile_query(session, user.id)  # type: ignore[return-value]
 
 
@@ -111,7 +130,7 @@ async def update_my_profile(
         for key, value in preference_updates.items():
             setattr(profile.preferences, key, value)
 
-    await session.commit()
+    await _commit_profile(session, steam_id=profile.steam_id, profile_id=profile.id)
     return await _profile_query(session, user.id)  # type: ignore[return-value]
 
 

@@ -31,9 +31,11 @@ def test_core_user_journey() -> None:
         _, token_a = register("player-a")
         _, token_b = register("player-b")
         _, token_c = register("player-c")
+        _, token_d = register("player-d")
         headers_a = {"Authorization": f"Bearer {token_a}"}
         headers_b = {"Authorization": f"Bearer {token_b}"}
         headers_c = {"Authorization": f"Bearer {token_c}"}
+        headers_d = {"Authorization": f"Bearer {token_d}"}
 
         assert client.get("/api/v1/accounts/me").status_code == 401
         duplicate = client.post(
@@ -60,7 +62,13 @@ def test_core_user_journey() -> None:
                 "language": "English",
                 "play_style": "Team fights",
                 "role_codes": ["mid"],
-                "preferences": {"mmr_min": 2000, "mmr_max": 3000},
+                "preferences": {
+                    "mmr_min": 2000,
+                    "mmr_max": 3000,
+                    "preferred_region": "EU West",
+                    "preferred_language": "English",
+                    "mic_required": True,
+                },
             },
         )
         profile_b = client.post(
@@ -71,17 +79,39 @@ def test_core_user_journey() -> None:
                 "mmr": 2600,
                 "region": "EU West",
                 "language": "English",
+                "has_microphone": True,
                 "role_codes": ["carry"],
             },
         )
         profile_c = client.post(
-            "/api/v1/profiles/me", headers=headers_c, json={"nickname": "Player C"}
+            "/api/v1/profiles/me",
+            headers=headers_c,
+            json={
+                "nickname": "Player C",
+                "mmr": 2800,
+                "region": "NA",
+                "language": "Russian",
+                "has_microphone": True,
+            },
+        )
+        profile_d = client.post(
+            "/api/v1/profiles/me",
+            headers=headers_d,
+            json={
+                "nickname": "Player D",
+                "mmr": 2800,
+                "region": "NA",
+                "language": "Russian",
+                "has_microphone": False,
+            },
         )
         assert profile_a.status_code == 201, profile_a.text
         assert profile_b.status_code == 201, profile_b.text
         assert profile_c.status_code == 201, profile_c.text
+        assert profile_d.status_code == 201, profile_d.text
         profile_a_id = profile_a.json()["id"]
         profile_b_id = profile_b.json()["id"]
+        profile_c_id = profile_c.json()["id"]
         assert (
             client.post(
                 "/api/v1/profiles/me", headers=headers_a, json={"nickname": "Again"}
@@ -107,6 +137,23 @@ def test_core_user_journey() -> None:
         assert unchanged_profile["nickname"] == "Player A"
         assert unchanged_profile["preferences"]["mmr_min"] == 2000
         assert unchanged_profile["preferences"]["mmr_max"] == 3000
+
+        saved_preferences_search = client.get("/api/v1/discovery", headers=headers_a)
+        assert saved_preferences_search.status_code == 200
+        assert [row["id"] for row in saved_preferences_search.json()] == [profile_b_id]
+
+        empty_text_filters_search = client.get(
+            "/api/v1/discovery?region=&language=", headers=headers_a
+        )
+        assert empty_text_filters_search.status_code == 200
+        assert [row["id"] for row in empty_text_filters_search.json()] == [profile_b_id]
+
+        overridden_search = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&mmr_min=2500&mmr_max=3000",
+            headers=headers_a,
+        )
+        assert overridden_search.status_code == 200
+        assert [row["id"] for row in overridden_search.json()] == [profile_c_id]
 
         search = client.get(
             "/api/v1/discovery?region=EU%20West&language=English&mmr_min=2000",
@@ -197,6 +244,68 @@ def test_core_user_journey() -> None:
         assert cleanup.status_code == 204
     finally:
         for _, token in users:
+            client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+        client.__exit__(None, None, None)
+
+
+def test_duplicate_steam_id_returns_conflict_on_create_and_update() -> None:
+    suffix = uuid4().hex
+    client_ip = _unique_test_ip(suffix)
+    client = TestClient(app, client=(client_ip, 50000))
+    client.__enter__()
+    tokens: list[str] = []
+
+    def register(name: str) -> str:
+        response = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": f"{name}-{suffix}@example.test",
+                "password": "correct-horse-battery-staple",
+            },
+        )
+        assert response.status_code == 201, response.text
+        token = response.json()["access_token"]
+        tokens.append(token)
+        return token
+
+    try:
+        token_a = register("steam-owner")
+        token_b = register("steam-contender")
+        headers_a = {"Authorization": f"Bearer {token_a}"}
+        headers_b = {"Authorization": f"Bearer {token_b}"}
+
+        owner_profile = client.post(
+            "/api/v1/profiles/me",
+            headers=headers_a,
+            json={"nickname": "Steam owner", "steam_id": "76561198000000001"},
+        )
+        assert owner_profile.status_code == 201, owner_profile.text
+
+        duplicate_create = client.post(
+            "/api/v1/profiles/me",
+            headers=headers_b,
+            json={"nickname": "Steam contender", "steam_id": "76561198000000001"},
+        )
+        assert duplicate_create.status_code == 409, duplicate_create.text
+        assert duplicate_create.json()["detail"] == "Steam ID is already linked to another profile"
+
+        contender_profile = client.post(
+            "/api/v1/profiles/me", headers=headers_b, json={"nickname": "Steam contender"}
+        )
+        assert contender_profile.status_code == 201, contender_profile.text
+
+        duplicate_update = client.put(
+            "/api/v1/profiles/me",
+            headers=headers_b,
+            json={"steam_id": "76561198000000001"},
+        )
+        assert duplicate_update.status_code == 409, duplicate_update.text
+        assert duplicate_update.json()["detail"] == "Steam ID is already linked to another profile"
+        unchanged_profile = client.get("/api/v1/profiles/me", headers=headers_b)
+        assert unchanged_profile.status_code == 200
+        assert unchanged_profile.json()["steam_id"] is None
+    finally:
+        for token in tokens:
             client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
         client.__exit__(None, None, None)
 

@@ -1,0 +1,22 @@
+import pytest
+from pydantic import ValidationError
+
+from app.modules.profiles.schemas import ProfileUpdate
+
+
+def test_profile_nickname_trims_outer_whitespace_and_preserves_internal_spaces() -> None:
+    profile = ProfileUpdate.model_validate({"nickname": "  Player One\t"})
+
+    assert profile.nickname == "Player One"
+
+
+@pytest.mark.parametrize("nickname", ["", " ", "\t\n"])
+def test_profile_nickname_rejects_blank_values(nickname: str) -> None:
+    with pytest.raises(ValidationError):
+        ProfileUpdate.model_validate({"nickname": nickname})
+
+
+def test_partial_profile_update_can_omit_nickname() -> None:
+    profile = ProfileUpdate.model_validate({"region": "EU West"})
+
+    assert profile.nickname is None

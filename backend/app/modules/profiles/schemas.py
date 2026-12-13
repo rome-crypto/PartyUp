@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class PreferencesUpdate(BaseModel):
@@ -26,6 +26,7 @@ class ProfileUpdate(BaseModel):
     age: int | None = Field(default=None, ge=1, le=120)
     language: str | None = Field(default=None, max_length=16)
     play_style: str | None = Field(default=None, max_length=100)
+    has_microphone: bool | None = None
     steam_id: str | None = Field(default=None, max_length=32)
     mmr: int | None = Field(default=None, ge=0)
     rank: str | None = Field(default=None, max_length=32)
@@ -34,6 +35,13 @@ class ProfileUpdate(BaseModel):
     is_searching: bool | None = None
     role_codes: list[str] | None = None
     preferences: PreferencesUpdate | None = None
+
+    @field_validator("nickname", mode="before")
+    @classmethod
+    def trim_nickname(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
     @model_validator(mode="after")
     def reject_null_non_nullable_fields(self) -> ProfileUpdate:
@@ -69,6 +77,7 @@ class ProfileRead(BaseModel):
     age: int | None
     language: str | None
     play_style: str | None
+    has_microphone: bool | None
     steam_id: str | None
     mmr: int | None
     rank: str | None

@@ -1,17 +1,19 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import PlayerBlock, PlayerLike, PlayerMatch, PlayerProfile
+from app.modules.profiles.schemas import PublicProfileRead
 
 router = APIRouter(prefix="/matches", tags=["Matches"])
 
@@ -28,6 +30,18 @@ class MatchView(BaseModel):
     partner_profile_id: UUID
     partner_nickname: str
     partner_steam_id: str | None
+
+
+class LikePage(BaseModel):
+    items: list[PublicProfileRead]
+    total: int
+    limit: int
+    offset: int
+
+
+class LikesRead(BaseModel):
+    incoming: LikePage
+    outgoing: LikePage
 
 
 async def _my_profile(session: AsyncSession, user_id: UUID) -> PlayerProfile:
@@ -174,3 +188,93 @@ async def list_matches(
                 )
             )
     return result
+
+
+@router.get("/likes", response_model=LikesRead)
+async def list_pending_likes(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> LikesRead:
+    profile = await _my_profile(session, user.id)
+    blocked_pair = exists(
+        select(PlayerBlock.id).where(
+            or_(
+                (PlayerBlock.blocker_profile_id == profile.id)
+                & (PlayerBlock.blocked_profile_id == PlayerProfile.id),
+                (PlayerBlock.blocker_profile_id == PlayerProfile.id)
+                & (PlayerBlock.blocked_profile_id == profile.id),
+            )
+        )
+    ).correlate(PlayerProfile)
+    incoming_reverse = exists(
+        select(PlayerLike.id).where(
+            PlayerLike.from_profile_id == profile.id,
+            PlayerLike.to_profile_id == PlayerProfile.id,
+        )
+    ).correlate(PlayerProfile)
+    outgoing_reverse = exists(
+        select(PlayerLike.id).where(
+            PlayerLike.from_profile_id == PlayerProfile.id,
+            PlayerLike.to_profile_id == profile.id,
+        )
+    ).correlate(PlayerProfile)
+    incoming_query = (
+        select(PlayerProfile)
+        .join(PlayerLike, PlayerLike.from_profile_id == PlayerProfile.id)
+        .where(
+            PlayerLike.to_profile_id == profile.id,
+            ~incoming_reverse,
+            ~blocked_pair,
+        )
+    )
+    outgoing_query = (
+        select(PlayerProfile)
+        .join(PlayerLike, PlayerLike.to_profile_id == PlayerProfile.id)
+        .where(
+            PlayerLike.from_profile_id == profile.id,
+            ~outgoing_reverse,
+            ~blocked_pair,
+        )
+    )
+    incoming_total = await session.scalar(
+        select(func.count()).select_from(incoming_query.subquery())
+    )
+    outgoing_total = await session.scalar(
+        select(func.count()).select_from(outgoing_query.subquery())
+    )
+    incoming_items = list(
+        (
+            await session.scalars(
+                incoming_query.options(selectinload(PlayerProfile.preferred_roles))
+                .order_by(PlayerLike.created_at.desc(), PlayerProfile.id)
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+    )
+    outgoing_items = list(
+        (
+            await session.scalars(
+                outgoing_query.options(selectinload(PlayerProfile.preferred_roles))
+                .order_by(PlayerLike.created_at.desc(), PlayerProfile.id)
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+    )
+    return LikesRead(
+        incoming=LikePage(
+            items=incoming_items,
+            total=incoming_total or 0,
+            limit=limit,
+            offset=offset,
+        ),
+        outgoing=LikePage(
+            items=outgoing_items,
+            total=outgoing_total or 0,
+            limit=limit,
+            offset=offset,
+        ),
+    )

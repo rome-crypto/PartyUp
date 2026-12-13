@@ -9,7 +9,13 @@ from sqlalchemy.orm import selectinload
 from app.db.session import get_db
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
-from app.modules.profiles.models import GameRole, PlayerBlock, PlayerPreference, PlayerProfile
+from app.modules.profiles.models import (
+    GameRole,
+    PlayerBlock,
+    PlayerMatch,
+    PlayerPreference,
+    PlayerProfile,
+)
 from app.modules.profiles.schemas import ProfileRead, ProfileUpdate, PublicProfileRead
 
 router = APIRouter(prefix="/profiles", tags=["Profiles"])
@@ -142,7 +148,7 @@ async def get_profile(
 ) -> PlayerProfile:
     result = await session.execute(
         select(PlayerProfile)
-        .where(PlayerProfile.id == profile_id, PlayerProfile.is_searching.is_(True))
+        .where(PlayerProfile.id == profile_id)
         .options(
             selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
         )
@@ -151,7 +157,8 @@ async def get_profile(
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
     viewer_profile = await _profile_query(session, user.id)
-    if viewer_profile is not None:
+    is_viewing_self = viewer_profile is not None and viewer_profile.id == profile.id
+    if viewer_profile is not None and not is_viewing_self:
         blocked = await session.scalar(
             select(PlayerBlock.id).where(
                 or_(
@@ -163,5 +170,20 @@ async def get_profile(
             )
         )
         if blocked is not None:
+            raise HTTPException(status_code=404, detail="Profile not found")
+    if not profile.is_searching and not is_viewing_self:
+        if viewer_profile is None:
+            raise HTTPException(status_code=404, detail="Profile not found")
+        match = await session.scalar(
+            select(PlayerMatch.id).where(
+                or_(
+                    (PlayerMatch.profile_low_id == viewer_profile.id)
+                    & (PlayerMatch.profile_high_id == profile.id),
+                    (PlayerMatch.profile_low_id == profile.id)
+                    & (PlayerMatch.profile_high_id == viewer_profile.id),
+                )
+            )
+        )
+        if match is None:
             raise HTTPException(status_code=404, detail="Profile not found")
     return profile

@@ -21,7 +21,7 @@ class PreferencesUpdate(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    nickname: str | None = Field(default=None, min_length=1, max_length=32)
+    nickname: str | None = Field(default=None, min_length=1, max_length=40)
     avatar_url: str | None = Field(default=None, max_length=2048)
     age: int | None = Field(default=None, ge=1, le=120)
     language: str | None = Field(default=None, max_length=16)

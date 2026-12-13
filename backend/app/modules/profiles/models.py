@@ -61,7 +61,7 @@ class PlayerProfile(Base):
         unique=True,
         nullable=False,
     )
-    nickname: Mapped[str] = mapped_column(String(32), nullable=False)
+    nickname: Mapped[str] = mapped_column(String(40), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     age: Mapped[int | None] = mapped_column(Integer)
     language: Mapped[str | None] = mapped_column(String(16))

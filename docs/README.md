@@ -7,9 +7,10 @@
 - [Архитектура](architecture.md) — устройство модульного монолита и границы текущего frontend.
 - [Модель данных](data-model.md) — сущности, связи и миграции PostgreSQL.
 - [HTTP API](api.md) — маршруты backend и правила доступа.
+- [Подготовка интеграции frontend](frontend-integration.md) — аудит текущего интерфейса и соответствие его данных backend API.
 - [Безопасность](security.md) — пароли, JWT-сессии, приватность и ограничения запросов.
 - [Разработка и эксплуатация](development.md) — локальный запуск, переменные окружения, проверки и CI.
-- [Глоссарий](glossary.md) — согласованные термины предметной области.
+- [Глоссарий](../GLOSSARY.md) — согласованные термины предметной области.
 
 ## Architecture Decision Records
 
@@ -22,6 +23,7 @@
 - [0007 — PyJWT для access token](adr/0007-pyjwt-for-access-tokens.md)
 - [0008 — Курсорная пагинация истории чата](adr/0008-chat-history-cursor.md)
 - [0009 — Индексы запросов чата и мэтчей](adr/0009-chat-and-match-query-indexes.md)
+- [0010 — Чат backend и переход в Steam из интерфейса](adr/0010-backend-chat-steam-handoff.md)
 
 ## Быстрые ссылки
 

@@ -109,10 +109,10 @@ def test_core_user_journey() -> None:
             headers=headers_d,
             json={
                 "nickname": "Player D",
-                "mmr": 2800,
+                "mmr": 3100,
                 "region": "NA",
                 "language": "Russian",
-                "has_microphone": False,
+                "has_microphone": True,
             },
         )
         assert profile_a.status_code == 201, profile_a.text
@@ -122,6 +122,7 @@ def test_core_user_journey() -> None:
         profile_a_id = profile_a.json()["id"]
         profile_b_id = profile_b.json()["id"]
         profile_c_id = profile_c.json()["id"]
+        profile_d_id = profile_d.json()["id"]
         assert (
             client.post(
                 "/api/v1/profiles/me", headers=headers_a, json={"nickname": "Again"}
@@ -176,6 +177,19 @@ def test_core_user_journey() -> None:
         assert empty_text_filters_search.status_code == 200
         assert [row["id"] for row in empty_text_filters_search.json()] == [profile_b_id]
 
+        mmr_desc_search = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&mmr_min=0&mmr_max=5000&sort=mmr_desc",
+            headers=headers_a,
+        )
+        assert mmr_desc_search.status_code == 200
+        assert [row["id"] for row in mmr_desc_search.json()] == [profile_d_id, profile_c_id]
+        mmr_asc_search = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&mmr_min=0&mmr_max=5000&sort=mmr_asc",
+            headers=headers_a,
+        )
+        assert mmr_asc_search.status_code == 200
+        assert [row["id"] for row in mmr_asc_search.json()] == [profile_c_id, profile_d_id]
+
         overridden_search = client.get(
             "/api/v1/discovery?region=NA&language=Russian&mmr_min=2500&mmr_max=3000",
             headers=headers_a,
@@ -193,10 +207,24 @@ def test_core_user_journey() -> None:
         first_like = client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
         assert first_like.status_code == 200
         assert first_like.json()["matched"] is False
+        pending_for_a = client.get("/api/v1/matches/likes", headers=headers_a)
+        pending_for_b = client.get("/api/v1/matches/likes", headers=headers_b)
+        assert [row["id"] for row in pending_for_a.json()["outgoing"]["items"]] == [profile_b_id]
+        assert pending_for_a.json()["outgoing"]["total"] == 1
+        assert pending_for_a.json()["incoming"]["items"] == []
+        assert [row["id"] for row in pending_for_b.json()["incoming"]["items"]] == [profile_a_id]
+        assert pending_for_b.json()["incoming"]["total"] == 1
+        assert pending_for_b.json()["outgoing"]["items"] == []
+        assert "steam_id" not in pending_for_a.json()["outgoing"]["items"][0]
         second_like = client.post(f"/api/v1/matches/likes/{profile_a_id}", headers=headers_b)
         assert second_like.status_code == 200
         assert second_like.json()["matched"] is True
         match_id = second_like.json()["match_id"]
+        pending_after_match = client.get("/api/v1/matches/likes", headers=headers_a).json()
+        assert pending_after_match["incoming"]["items"] == []
+        assert pending_after_match["incoming"]["total"] == 0
+        assert pending_after_match["outgoing"]["items"] == []
+        assert pending_after_match["outgoing"]["total"] == 0
         matches_for_a = client.get("/api/v1/matches", headers=headers_a)
         assert len(matches_for_a.json()) == 1
         assert matches_for_a.json()[0]["partner_steam_id"] == "76561198000000002"
@@ -211,6 +239,22 @@ def test_core_user_journey() -> None:
         like_statuses = [response.status_code for response in like_attempts]
         assert like_statuses.count(200) >= 30
         assert 429 in like_statuses
+        offline_profile = client.put(
+            "/api/v1/profiles/me", headers=headers_b, json={"is_searching": False}
+        )
+        assert offline_profile.status_code == 200
+        profile_for_match = client.get(f"/api/v1/profiles/{profile_b_id}", headers=headers_a)
+        assert profile_for_match.status_code == 200, profile_for_match.text
+        assert profile_for_match.json()["nickname"] == "Player B"
+        assert "steam_id" not in profile_for_match.json()
+        profile_for_non_match = client.get(f"/api/v1/profiles/{profile_b_id}", headers=headers_c)
+        assert profile_for_non_match.status_code == 404
+        offline_search = client.get("/api/v1/discovery", headers=headers_a)
+        assert all(row["id"] != profile_b_id for row in offline_search.json())
+        online_profile = client.put(
+            "/api/v1/profiles/me", headers=headers_b, json={"is_searching": True}
+        )
+        assert online_profile.status_code == 200
         assert (
             client.get(f"/api/v1/matches/{match_id}/messages", headers=headers_c).status_code == 404
         )

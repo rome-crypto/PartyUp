@@ -20,3 +20,14 @@ def test_partial_profile_update_can_omit_nickname() -> None:
     profile = ProfileUpdate.model_validate({"region": "EU West"})
 
     assert profile.nickname is None
+
+
+def test_profile_nickname_accepts_frontend_limit_of_40_characters() -> None:
+    profile = ProfileUpdate.model_validate({"nickname": "x" * 40})
+
+    assert profile.nickname == "x" * 40
+
+
+def test_profile_nickname_rejects_more_than_40_characters() -> None:
+    with pytest.raises(ValidationError):
+        ProfileUpdate.model_validate({"nickname": "x" * 41})

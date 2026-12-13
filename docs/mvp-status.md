@@ -1,27 +1,29 @@
 # MVP implementation status
 
-Updated: 2026-12-10
+Updated: 2026-12-11
 
-This checklist records implementation separately from verification. A feature is not `DONE` until its checks have run successfully.
+## Merged baseline
+
+The current `origin/main` baseline is `3e5d8b2` (PR #14). Its post-merge GitHub Actions run [48815042710](https://github.com/rome-crypto/PartyUp/actions/runs/48815042710) completed successfully.
 
 | Area | Status | Evidence and remaining work |
 | --- | --- | --- |
-| Authentication, sessions, profiles, preferences, discovery, likes, matches, chat, blocks, reports, account deletion | REVIEW | Backend modules and PostgreSQL models are implemented. Auth, likes, reports, and chat use shared PostgreSQL rate limits. Eleven tests collect; PostgreSQL-backed scenarios need a fresh-database run. |
-| PostgreSQL schema and migrations | REVIEW | Alembic migrations and PostgreSQL 17 configuration exist, including shared rate-limit counters. Compose configuration parses; apply migrations to a fresh database and run the test suite. |
-| Docker Compose and CI | REVIEW | Backend CI runs migrations, tests, and a Compose health smoke check. Compose configuration parses; the container smoke check has not run from this worktree. |
-| Frontend integration with the API | BLOCKED | Frontend remains a local demo. The current task instruction is to leave frontend untouched. |
-| Local end-to-end verification | BLOCKED | Docker Engine is unavailable and PostgreSQL is not listening on ports 5432 or 5433 in this environment; pytest reports a connection error at `127.0.0.1:5432`. |
-| Merge to `main` | BLOCKED | The remote branch is protected and requires colleague review through the existing pull request before merge. |
+| Backend API: accounts, authentication, profiles, discovery, likes, matches, chat and moderation | DONE | Modules are wired under `/api/v1`; the backend CI run applied migrations and passed the PostgreSQL-backed suite. |
+| PostgreSQL schema and migrations | DONE | Alembic migrations run in backend CI against PostgreSQL 17. Account and interaction data are stored in PostgreSQL. |
+| Backend CI and Compose smoke check | DONE | The post-merge workflow passed lint, format, migrations, tests and API health smoke check. |
+| Frontend integration with the API | BLOCKED | The frontend remains a demo. Current work is explicitly limited to `backend/` and `docs/`. |
+| End-to-end journey through the browser UI | BLOCKED | The UI does not yet call the backend, so the complete user journey is currently verified through backend API tests only. |
 
-## Completed local checks
+## Current feature branch
 
-- `ruff check --no-cache .`
-- `ruff format --check --no-cache .`
-- Python syntax compilation for the changed backend modules and integration test
-- `docker compose --env-file .env.example config --quiet` with disposable environment secrets
-- `git diff --check`
-- `pytest --collect-only -q -p no:cacheprovider` — eleven tests collect
-- `pytest -q -p no:cacheprovider tests/test_rate_limits.py -k 'subjects_are_hashed or atomic_postgres_upsert'` — two database-independent rate-limit tests pass
-- Database-independent API/model/rate-limit tests — seven passed; four PostgreSQL-backed scenarios were excluded because no local database is running
+| Change | Status | Verification |
+| --- | --- | --- |
+| Normalize profile nicknames, apply saved discovery preferences and handle duplicate Steam IDs | REVIEW | Ruff lint/format passed; `alembic upgrade head` succeeded from an empty PostgreSQL 17 database, all 18 backend tests passed, and the full Compose stack became healthy with `/api/v1/health` returning `{"status":"ok"}`. Feature-branch CI is pending push. |
+| Update API, data model, glossary and ADR documentation | DONE | API behavior, migration history, glossary and ADRs 0002–0004 describe nickname validation, saved-filter precedence, microphone capability and Steam ID conflicts. |
 
-The PostgreSQL-backed suite fails at connection setup because no local database is running. These checks do not replace a fresh PostgreSQL integration run or the GitHub Actions result.
+## Product limitations
+
+- Frontend registration, search, likes and messaging are not connected to the backend API.
+- Email verification and Steam sign-in are not implemented.
+- Chat uses HTTP requests; real-time delivery and WebSockets are not implemented.
+- The backend API is available independently through Swagger at `/docs` when the service is running.

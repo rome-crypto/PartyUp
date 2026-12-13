@@ -7,12 +7,12 @@ from app.db.session import get_db
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import GameRole, PlayerBlock, PlayerProfile
-from app.modules.profiles.schemas import ProfileRead
+from app.modules.profiles.schemas import PublicProfileRead
 
 router = APIRouter(prefix="/discovery", tags=["Discovery"])
 
 
-@router.get("", response_model=list[ProfileRead])
+@router.get("", response_model=list[PublicProfileRead])
 async def search_profiles(
     nickname: str | None = Query(default=None, max_length=32),
     role: str | None = Query(default=None, max_length=32),
@@ -77,11 +77,6 @@ async def search_profiles(
     if mmr_max_filter is not None:
         query = query.where(PlayerProfile.mmr <= mmr_max_filter)
     if language_filter:
-        query = query.where(
-            or_(
-                PlayerProfile.language == language_filter,
-                PlayerProfile.preferences.has(preferred_language=language_filter),
-            )
-        )
+        query = query.where(PlayerProfile.language == language_filter)
     result = await session.execute(query.limit(limit).offset(offset))
     return list(result.scalars().unique().all())

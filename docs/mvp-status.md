@@ -1,6 +1,6 @@
 # MVP implementation status
 
-Updated: 2026-12-11
+Updated: 2026-12-13
 
 ## Merged baseline
 
@@ -18,8 +18,14 @@ The current `origin/main` baseline is `3e5d8b2` (PR #14). Its post-merge GitHub 
 
 | Change | Status | Verification |
 | --- | --- | --- |
-| Normalize profile nicknames, apply saved discovery preferences and handle duplicate Steam IDs | REVIEW | Ruff lint/format passed; `alembic upgrade head` succeeded from an empty PostgreSQL 17 database, all 18 backend tests passed, and the full Compose stack became healthy with `/api/v1/health` returning `{"status":"ok"}`. Feature-branch CI is pending push. |
+| Normalize profile nicknames, apply saved discovery preferences and handle duplicate Steam IDs | DONE | Ruff lint/format passed; `alembic upgrade head` succeeded from an empty PostgreSQL 17 database, all 18 backend tests passed, and the full Compose stack became healthy with `/api/v1/health` returning `{"status":"ok"}`. [Feature-branch CI run 49065179962](https://github.com/rome-crypto/PartyUp/actions/runs/49065179962) succeeded for commit `efe8da5`. |
 | Update API, data model, glossary and ADR documentation | DONE | API behavior, migration history, glossary and ADRs 0002–0004 describe nickname validation, saved-filter precedence, microphone capability and Steam ID conflicts. |
+
+## Current backend hardening
+
+| Change | Status | Verification |
+| --- | --- | --- |
+| Keep search preferences private, limit Steam ID to owner/matches, validate JWT through PyJWT, stabilize chat cursors and index chat/match queries | REVIEW | Ruff lint/format pass; Alembic upgrade, including migration `ca481f7592bd`, ran against a fresh PostgreSQL 17 database; all 22 backend tests pass, including privacy, JWT, index metadata and equal-timestamp pagination cases. The Docker Compose API build started successfully and `/api/v1/health` returned `{"status":"ok"}`. The only test warning is the existing Starlette TestClient/httpx deprecation. Feature-branch CI will run after push. |
 
 ## Product limitations
 

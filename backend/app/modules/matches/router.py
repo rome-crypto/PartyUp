@@ -27,6 +27,7 @@ class MatchView(BaseModel):
     created_at: datetime
     partner_profile_id: UUID
     partner_nickname: str
+    partner_steam_id: str | None
 
 
 async def _my_profile(session: AsyncSession, user_id: UUID) -> PlayerProfile:
@@ -169,6 +170,7 @@ async def list_matches(
                     created_at=match.created_at,
                     partner_profile_id=partner.id,
                     partner_nickname=partner.nickname,
+                    partner_steam_id=partner.steam_id,
                 )
             )
     return result

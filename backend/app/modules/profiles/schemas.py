@@ -68,7 +68,7 @@ class RoleRead(BaseModel):
     name: str
 
 
-class ProfileRead(BaseModel):
+class PublicProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -78,7 +78,6 @@ class ProfileRead(BaseModel):
     language: str | None
     play_style: str | None
     has_microphone: bool | None
-    steam_id: str | None
     mmr: int | None
     rank: str | None
     region: str | None
@@ -87,4 +86,8 @@ class ProfileRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     preferred_roles: list[RoleRead]
+
+
+class ProfileRead(PublicProfileRead):
+    steam_id: str | None
     preferences: PreferencesRead | None

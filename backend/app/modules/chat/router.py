@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -75,14 +75,33 @@ async def _authorized_match(
 async def read_messages(
     match_id: UUID,
     limit: int = Query(default=50, ge=1, le=100),
-    before: datetime | None = None,
+    before_id: UUID | None = None,
+    before: datetime | None = Query(default=None, include_in_schema=False),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> list[ChatMessage]:
     await _authorized_match(session, user, match_id)
-    query = select(ChatMessage).where(ChatMessage.match_id == match_id)
     if before is not None:
-        query = query.where(ChatMessage.created_at < before)
+        raise HTTPException(status_code=422, detail="Use before_id instead of the timestamp cursor")
+    query = select(ChatMessage).where(ChatMessage.match_id == match_id)
+    if before_id is not None:
+        cursor = await session.scalar(
+            select(ChatMessage).where(
+                ChatMessage.id == before_id,
+                ChatMessage.match_id == match_id,
+            )
+        )
+        if cursor is None:
+            raise HTTPException(status_code=404, detail="Message cursor not found")
+        query = query.where(
+            or_(
+                ChatMessage.created_at < cursor.created_at,
+                and_(
+                    ChatMessage.created_at == cursor.created_at,
+                    ChatMessage.id < cursor.id,
+                ),
+            )
+        )
     messages = (
         await session.scalars(
             query.order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)

@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import GameRole, PlayerBlock, PlayerPreference, PlayerProfile
-from app.modules.profiles.schemas import ProfileRead, ProfileUpdate
+from app.modules.profiles.schemas import ProfileRead, ProfileUpdate, PublicProfileRead
 
 router = APIRouter(prefix="/profiles", tags=["Profiles"])
 
@@ -134,7 +134,7 @@ async def update_my_profile(
     return await _profile_query(session, user.id)  # type: ignore[return-value]
 
 
-@router.get("/{profile_id}", response_model=ProfileRead)
+@router.get("/{profile_id}", response_model=PublicProfileRead)
 async def get_profile(
     profile_id: UUID,
     user: User = Depends(get_current_user),

@@ -1,17 +1,15 @@
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
-import json
 import time
 from datetime import UTC, datetime
 from uuid import UUID
 
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt.exceptions import InvalidTokenError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,41 +32,33 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def _b64(value: bytes) -> str:
-    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
-
-
 def create_access_token(user_id: UUID, jti: UUID, expires_at: datetime) -> str:
-    now = int(time.time())
-    header = _b64(b'{"alg":"HS256","typ":"JWT"}')
-    payload = _b64(
-        json.dumps(
-            {"sub": str(user_id), "jti": str(jti), "iat": now, "exp": int(expires_at.timestamp())},
-            separators=(",", ":"),
-        ).encode()
+    return jwt.encode(
+        {
+            "sub": str(user_id),
+            "jti": str(jti),
+            "iat": int(time.time()),
+            "exp": int(expires_at.timestamp()),
+        },
+        settings.jwt_secret_key or "",
+        algorithm="HS256",
     )
-    signing_input = f"{header}.{payload}".encode("ascii")
-    signature = hmac.new(
-        (settings.jwt_secret_key or "").encode(), signing_input, hashlib.sha256
-    ).digest()
-    return f"{header}.{payload}.{_b64(signature)}"
 
 
 def decode_access_token(token: str) -> tuple[UUID, UUID]:
     try:
-        header, payload, signature = token.split(".")
-        signing_input = f"{header}.{payload}".encode("ascii")
-        expected = hmac.new(
-            (settings.jwt_secret_key or "").encode(), signing_input, hashlib.sha256
-        ).digest()
-        padding = "=" * (-len(signature) % 4)
-        if not hmac.compare_digest(expected, base64.urlsafe_b64decode(signature + padding)):
-            raise ValueError
-        data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-        if data["exp"] <= int(time.time()):
-            raise ValueError
-        return UUID(data["sub"]), UUID(data["jti"])
-    except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        data = jwt.decode(
+            token,
+            settings.jwt_secret_key or "",
+            algorithms=["HS256"],
+            options={"require": ["sub", "jti", "iat", "exp"]},
+        )
+        subject = data["sub"]
+        token_id = data["jti"]
+        if not isinstance(subject, str) or not isinstance(token_id, str):
+            raise InvalidTokenError("sub and jti must be strings")
+        return UUID(subject), UUID(token_id)
+    except (InvalidTokenError, ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",

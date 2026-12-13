@@ -7,6 +7,7 @@
 - [Архитектура](architecture.md) — устройство модульного монолита и границы текущего frontend.
 - [Модель данных](data-model.md) — сущности, связи и миграции PostgreSQL.
 - [HTTP API](api.md) — маршруты backend и правила доступа.
+- [Безопасность](security.md) — пароли, JWT-сессии, приватность и ограничения запросов.
 - [Разработка и эксплуатация](development.md) — локальный запуск, переменные окружения, проверки и CI.
 - [Глоссарий](glossary.md) — согласованные термины предметной области.
 
@@ -16,6 +17,11 @@
 - [0002 — Нормализация никнейма на границе API](adr/0002-profile-nickname-normalization.md)
 - [0003 — Сохранённые предпочтения как фильтры поиска](adr/0003-saved-search-preferences.md)
 - [0004 — Конфликт при повторной привязке Steam ID](adr/0004-steam-id-conflicts.md)
+- [0005 — Приватность предпочтений поиска](adr/0005-private-search-preferences.md)
+- [0006 — Доступ к Steam ID после мэтча](adr/0006-steam-id-visibility.md)
+- [0007 — PyJWT для access token](adr/0007-pyjwt-for-access-tokens.md)
+- [0008 — Курсорная пагинация истории чата](adr/0008-chat-history-cursor.md)
+- [0009 — Индексы запросов чата и мэтчей](adr/0009-chat-and-match-query-indexes.md)
 
 ## Быстрые ссылки
 

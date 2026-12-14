@@ -1,20 +1,21 @@
 import hashlib
 import hmac
+import logging
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from math import ceil
 from threading import Lock
 
 from fastapi import HTTPException
-from sqlalchemy import case, delete, func
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.modules.abuse.models import RateLimitCounter
 
-_CLEANUP_INTERVAL_SECONDS = 3600
-_COUNTER_RETENTION = timedelta(days=2)
+logger = logging.getLogger(__name__)
+_CLEANUP_INTERVAL_SECONDS = 60
 _cleanup_lock = Lock()
 _last_cleanup_at = 0.0
 
@@ -38,65 +39,54 @@ def _reserve_cleanup() -> bool:
         return True
 
 
-def _build_upsert_statement(scope: str, subject_hash: str, limit: int, window_seconds: int):
-    database_now = func.clock_timestamp()
-    window_start = func.to_timestamp(
-        func.floor(func.extract("epoch", database_now) / window_seconds) * window_seconds
-    )
-    insert_statement = insert(RateLimitCounter).values(
-        scope=scope,
-        subject_hash=subject_hash,
-        window_start=window_start,
-        hits=1,
-        updated_at=func.clock_timestamp(),
-    )
-    excluded = insert_statement.excluded
-    new_window = RateLimitCounter.window_start < excluded.window_start
-    return insert_statement.on_conflict_do_update(
-        index_elements=[RateLimitCounter.scope, RateLimitCounter.subject_hash],
-        set_={
-            "window_start": case(
-                (new_window, excluded.window_start),
-                else_=RateLimitCounter.window_start,
-            ),
-            "hits": case(
-                (new_window, 1),
-                else_=func.least(RateLimitCounter.hits + 1, limit + 1),
-            ),
-            "updated_at": func.clock_timestamp(),
-        },
-    ).returning(
-        RateLimitCounter.window_start,
-        RateLimitCounter.hits,
-        func.clock_timestamp().label("checked_at"),
+async def cleanup_expired(session: AsyncSession) -> None:
+    await session.execute(
+        delete(RateLimitCounter).where(RateLimitCounter.expires_at <= func.statement_timestamp())
     )
 
 
-async def enforce_rate_limit(
-    session: AsyncSession, *, scope: str, subject: str, limit: int, window: timedelta
-) -> None:
-    """Commit one PostgreSQL attempt before continuing the request's business transaction."""
-    if limit < 1 or window.total_seconds() < 1:
-        raise ValueError("Rate limit and window must be positive")
-    window_seconds = int(window.total_seconds())
-    subject_hash = _subject_hash(scope, subject)
-
-    if _reserve_cleanup():
+async def lock_counter(session: AsyncSession, scope: str, subject: str) -> RateLimitCounter:
+    key = _subject_hash(scope, subject)
+    # Очистка может удалить старую строку между INSERT и SELECT. Тогда создаём её заново.
+    while True:
         await session.execute(
-            delete(RateLimitCounter).where(
-                RateLimitCounter.updated_at < func.clock_timestamp() - _COUNTER_RETENTION
-            )
+            insert(RateLimitCounter)
+            .values(scope=scope, subject_hash=key, attempts=[], expires_at=func.clock_timestamp())
+            .on_conflict_do_nothing()
         )
+        counter = await session.get(RateLimitCounter, (scope, key), with_for_update=True)
+        if counter is not None:
+            return counter
 
-    statement = _build_upsert_statement(scope, subject_hash, limit, window_seconds)
-    row = (await session.execute(statement)).one()
-    await session.commit()
 
-    if row.hits > limit:
-        reset_at = row.window_start + window
-        retry_after = max(1, ceil((reset_at - row.checked_at).total_seconds()))
+def check_window(counter: RateLimitCounter, now: datetime, window: timedelta, limit: int) -> None:
+    counter.attempts = [at for at in counter.attempts if at > now - window]
+    if len(counter.attempts) >= limit:
+        # При снижении порога может понадобиться дождаться истечения нескольких меток.
+        reset_at = counter.attempts[-limit] + window
+        logger.warning("rate_limit scope=%s", counter.scope)
         raise HTTPException(
             status_code=429,
             detail="Request rate limit exceeded",
-            headers={"Retry-After": str(retry_after)},
+            headers={"Retry-After": str(max(1, ceil((reset_at - now).total_seconds())))},
         )
+
+
+async def enforce_rate_limit(
+    session: AsyncSession,
+    *,
+    scope: str,
+    subject: str,
+    limit: int,
+    window: timedelta = timedelta(minutes=1),
+) -> None:
+    """Вызывать до изменений бизнес-данных: принятый запрос фиксируется сразу."""
+    if _reserve_cleanup():
+        await cleanup_expired(session)
+        await session.commit()
+    counter = await lock_counter(session, scope, subject)
+    now = await session.scalar(select(func.clock_timestamp()))
+    check_window(counter, now, window, limit)
+    counter.attempts = [*counter.attempts, now]
+    counter.expires_at = now + window
+    await session.commit()

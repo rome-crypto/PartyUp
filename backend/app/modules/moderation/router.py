@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
@@ -50,6 +51,9 @@ async def block_profile(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> None:
+    await enforce_rate_limit(
+        session, scope="blocks", subject=str(user.id), limit=settings.limits.blocks
+    )
     actor = await _profile(session, user)
     if actor.id == profile_id:
         raise HTTPException(status_code=422, detail="You cannot block your own profile")
@@ -75,6 +79,9 @@ async def unblock_profile(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> None:
+    await enforce_rate_limit(
+        session, scope="blocks", subject=str(user.id), limit=settings.limits.blocks
+    )
     actor = await _profile(session, user)
     block = await session.scalar(
         select(PlayerBlock).where(
@@ -122,7 +129,7 @@ async def report_profile(
         session,
         scope="player-reports",
         subject=str(actor.id),
-        limit=5,
+        limit=settings.limits.reports,
         window=timedelta(hours=1),
     )
     report = PlayerReport(

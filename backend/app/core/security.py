@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import TokenSession, User
 
 _hasher = PasswordHasher()
@@ -99,4 +100,7 @@ async def current_user(
             detail="Invalid or inactive account",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    await enforce_rate_limit(
+        session, scope="account", subject=str(user.id), limit=settings.limits.account
+    )
     return user

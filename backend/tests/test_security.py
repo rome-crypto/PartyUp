@@ -5,8 +5,25 @@ from uuid import uuid4
 import jwt
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from app.core import security
+from app.core.config import Settings
+
+
+def test_settings_require_secret_even_in_debug(monkeypatch) -> None:
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    monkeypatch.delenv("DEBUG", raising=False)
+    for debug in (False, True):
+        with pytest.raises(ValidationError, match="JWT_SECRET_KEY"):
+            Settings(_env_file=None, debug=debug)
+    monkeypatch.setenv("LIMITS__IP", "123")
+    config = Settings(_env_file=None, jwt_secret_key="a" * 32)
+    assert config.debug is False
+    assert config.limits.ip == 123
+    monkeypatch.setenv("LIMITS__IP", "0")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, jwt_secret_key="a" * 32)
 
 
 @pytest.fixture

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
@@ -122,8 +123,7 @@ async def send_message(
         session,
         scope="chat-messages",
         subject=str(profile.id),
-        limit=20,
-        window=timedelta(minutes=1),
+        limit=settings.limits.messages,
     )
 
     message = ChatMessage(

@@ -5,7 +5,9 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import GameRole, PlayerBlock, PlayerProfile
@@ -28,6 +30,9 @@ async def search_profiles(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> list[PlayerProfile]:
+    await enforce_rate_limit(
+        session, scope="search", subject=str(user.id), limit=settings.limits.search
+    )
     viewer_profile = await session.scalar(
         select(PlayerProfile)
         .where(PlayerProfile.user_id == user.id)

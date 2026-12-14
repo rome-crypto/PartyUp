@@ -31,9 +31,9 @@ class ProfileUpdate(BaseModel):
     mmr: int | None = Field(default=None, ge=0)
     rank: str | None = Field(default=None, max_length=32)
     region: str | None = Field(default=None, max_length=32)
-    bio: str | None = None
+    bio: str | None = Field(default=None, max_length=500)
     is_searching: bool | None = None
-    role_codes: list[str] | None = None
+    role_codes: list[str] | None = Field(default=None, max_length=5)
     preferences: PreferencesUpdate | None = None
 
     @field_validator("nickname", mode="before")

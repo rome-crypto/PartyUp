@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
@@ -81,8 +82,7 @@ async def like_profile(
         session,
         scope="player-likes",
         subject=str(source.id),
-        limit=30,
-        window=timedelta(minutes=1),
+        limit=settings.limits.likes,
     )
     source_profile_id = source.id
     pair_ids = sorted((source_profile_id, target_profile_id), key=str)

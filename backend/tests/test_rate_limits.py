@@ -1,12 +1,22 @@
-from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from itertools import count
 from threading import Barrier
 from uuid import uuid4
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy.dialects import postgresql
+from sqlalchemy import func, select
 
+from app.core.config import settings
+from app.db.session import SessionFactory, engine
 from app.main import app
-from app.modules.abuse.services import _build_upsert_statement, _subject_hash
+from app.modules.abuse.challenge import LIFETIME, Proof, require_proof
+from app.modules.abuse.models import RateLimitCounter
+from app.modules.abuse.services import _subject_hash, check_window, cleanup_expired, lock_counter
 
 
 def _unique_test_ip(suffix: str) -> str:
@@ -24,13 +34,151 @@ def test_rate_limit_subjects_are_hashed_and_scoped() -> None:
     assert email_hash != ip_hash
 
 
-def test_rate_limit_counter_uses_atomic_postgres_upsert() -> None:
-    statement = _build_upsert_statement("test-scope", "a" * 64, 10, 60)
-    sql = str(statement.compile(dialect=postgresql.dialect())).upper()
+def test_window_crosses_minute_and_expires_at_exact_boundary() -> None:
+    now = datetime(2026, 12, 14, 12, 1, 0, tzinfo=UTC)
+    window = timedelta(minutes=1)
+    first = now - timedelta(seconds=2, milliseconds=500)
+    counter = RateLimitCounter(scope="test", attempts=[now - window, first, now])
+    with pytest.raises(HTTPException) as error:
+        check_window(counter, now, window, 2)
+    assert error.value.headers["Retry-After"] == "58"
+    check_window(counter, first + window, window, 2)
+    assert counter.attempts == [now]
 
-    assert "ON CONFLICT (SCOPE, SUBJECT_HASH) DO UPDATE" in sql
-    assert "LEAST(" in sql
-    assert "CLOCK_TIMESTAMP()" in sql
+
+async def test_cleanup_removes_only_expired_counters() -> None:
+    try:
+        async with SessionFactory() as session:
+            stale = await lock_counter(session, "test", uuid4().hex)
+            active = await lock_counter(session, "test", uuid4().hex)
+            now = await session.scalar(select(func.clock_timestamp()))
+            active.expires_at = now + timedelta(hours=1)
+            await session.flush()
+            await cleanup_expired(session)
+            assert stale not in session
+            assert active in session
+    finally:
+        await engine.dispose()
+
+
+def _request_from_worker(ip: str, barrier) -> int:
+    settings.limits.ip = 1
+    with TestClient(app, client=(ip, 50000)) as client:
+        barrier.wait(timeout=20)
+        return client.get("/").status_code
+
+
+def test_ip_limit_shared_between_processes() -> None:
+    ip = _unique_test_ip(uuid4().hex)
+    context = multiprocessing.get_context("spawn")
+    with (
+        context.Manager() as manager,
+        ProcessPoolExecutor(max_workers=2, mp_context=context) as pool,
+    ):
+        barrier = manager.Barrier(2)
+        assert sorted(pool.map(_request_from_worker, [ip, ip], [barrier, barrier])) == [200, 429]
+
+
+def test_global_ip_excludes_health_and_bounds_streaming_body(monkeypatch) -> None:
+    monkeypatch.setattr(settings.limits, "ip", 2)
+    monkeypatch.setattr(settings, "max_body_bytes", 10)
+    with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
+        assert client.get("/api/v1/health").status_code == 200
+        assert (
+            client.post("/api/v1/auth/login", content=iter([b"a" * 6, b"b" * 5])).status_code == 413
+        )
+        client.headers["Origin"] = settings.frontend_url
+        preflight = client.options("/", headers={"Access-Control-Request-Method": "GET"})
+        assert preflight.status_code == 200
+        response = client.get("/api/v1/discovery", headers={"X-Forwarded-For": "192.0.2.1"})
+        assert response.headers["Access-Control-Expose-Headers"] == "Retry-After"
+        assert response.status_code == 429
+        assert 0 < int(response.headers["Retry-After"]) <= 60
+        assert client.get("/api/v1/health").status_code == 200
+
+
+def test_operation_budgets_and_shared_account_limit(monkeypatch) -> None:
+    for name in ("search", "blocks", "profile"):
+        monkeypatch.setattr(settings.limits, name, 1)
+    monkeypatch.setattr(settings.limits, "account", 6)
+    with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
+        payload = {"email": f"{uuid4().hex}@example.test", "password": "valid-password"}
+        token = client.post("/api/v1/auth/register", json=payload).json()["access_token"]
+        client.headers["Authorization"] = f"Bearer {token}"
+        try:
+            url = "/api/v1/profiles/me"
+            assert client.post(url, json={"nickname": "test"}).status_code == 201
+            assert client.put(url, json={"nickname": "new"}).status_code == 429
+            assert client.get("/api/v1/discovery").status_code == 200
+            assert client.get("/api/v1/discovery").status_code == 429
+            block = f"/api/v1/blocks/{uuid4()}"
+            assert client.put(block).status_code == 404
+            assert client.delete(block).status_code == 429
+            assert client.get("/api/v1/accounts/me").status_code == 429
+        finally:
+            monkeypatch.setattr(settings.limits, "account", 300)
+            assert client.delete("/api/v1/accounts/me").status_code == 204
+
+
+def _solve(detail: dict) -> dict:
+    for nonce in count():
+        digest = hashlib.sha256(f"{detail['challenge']}:{nonce}".encode()).digest()
+        if int.from_bytes(digest, "big") < 1 << (256 - detail["bits"]):
+            return {"challenge": detail["challenge"], "expires": detail["expires"], "nonce": nonce}
+
+
+def test_proof_expires_and_is_bound_to_login_pair() -> None:
+    now = datetime.now(UTC)
+    with pytest.raises(HTTPException) as error:
+        require_proof(None, "first", now, now, 0)
+    proof = Proof(**_solve(error.value.detail))
+    require_proof(proof, "first", now, now, 0)
+    with pytest.raises(HTTPException):
+        require_proof(proof, "second", now, now, 0)
+    with pytest.raises(HTTPException):
+        require_proof(proof, "first", now, now + timedelta(seconds=LIFETIME), 0)
+
+
+def test_unknown_email_also_gets_challenge(monkeypatch) -> None:
+    monkeypatch.setattr(settings.limits, "challenge", 1)
+    with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
+        bad = {"email": f"{uuid4().hex}@example.test", "password": "wrong-password"}
+        login = "/api/v1/auth/login"
+        assert client.post(login, json=bad).json()["detail"] == "Invalid email or password"
+        response = client.post(login, json=bad)
+        assert response.status_code == 403
+        assert response.json()["detail"]["code"] == "proof_required"
+
+
+def test_login_risk_across_ips_and_reset_after_success(caplog) -> None:
+    email = f"{uuid4().hex}@example.test"
+    good = {"email": email, "password": "valid-password"}
+    bad = {"email": email.upper(), "password": "wrong-password"}
+    login = "/api/v1/auth/login"
+    for index in range(2):
+        with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
+            if index == 0:
+                assert client.post("/api/v1/auth/register", json=good).status_code == 201
+            for _ in range(5):
+                assert client.post(login, json=bad).status_code == 401
+            limited = client.post(login, json=good)
+            assert limited.status_code == 429
+            assert 840 < int(limited.headers["Retry-After"]) <= 900
+    with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
+        challenge = client.post(login, json=good)
+        assert challenge.status_code == 403
+        first = challenge.json()["detail"]
+        proof = _solve(first)
+        assert client.post(login, json={**bad, "proof": proof}).status_code == 401
+        replay = client.post(login, json={**good, "proof": proof})
+        assert replay.status_code == 403
+        second = replay.json()["detail"]
+        assert second["bits"] > first["bits"]
+        assert client.post(login, json={**good, "proof": _solve(second)}).status_code == 200
+        token = client.post(login, json=good).json()["access_token"]
+        client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+    assert email not in caplog.text.lower()
+    assert bad["password"] not in caplog.text
 
 
 def test_login_rate_limit_is_shared_across_concurrent_requests() -> None:

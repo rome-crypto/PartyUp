@@ -3,10 +3,12 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
+from app.core.config import settings
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -14,7 +16,8 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import get_db
-from app.modules.abuse.services import enforce_rate_limit
+from app.modules.abuse.challenge import Proof, require_proof
+from app.modules.abuse.services import check_window, enforce_rate_limit, lock_counter
 from app.modules.accounts.models import TokenSession, User
 from app.modules.auth.dependencies import get_current_user
 
@@ -25,6 +28,10 @@ bearer = HTTPBearer(auto_error=False)
 class Credentials(BaseModel):
     email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$", max_length=320)
     password: str = Field(min_length=8, max_length=128)
+
+
+class LoginCredentials(Credentials):
+    proof: Proof | None = None
 
 
 class TokenResponse(BaseModel):
@@ -39,14 +46,12 @@ async def register(
     request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
-    from app.core.config import settings
-
     client_ip = request.client.host if request.client is not None else "unknown"
     await enforce_rate_limit(
         session,
         scope="auth-register-ip",
         subject=client_ip,
-        limit=5,
+        limit=settings.limits.registration,
         window=timedelta(minutes=10),
     )
     email = str(payload.email).strip().lower()
@@ -72,41 +77,52 @@ async def register(
     )
 
 
+_dummy_hash = hash_password("invalid-account-placeholder")
+
+
 @router.post("/login", response_model=TokenResponse)
 async def login(
-    payload: Credentials,
+    payload: LoginCredentials,
     request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
-    from app.core.config import settings
-
     client_ip = request.client.host if request.client is not None else "unknown"
     await enforce_rate_limit(
         session,
         scope="auth-login-ip",
         subject=client_ip,
-        limit=10,
+        limit=settings.limits.login,
         window=timedelta(minutes=1),
     )
     email = str(payload.email).strip().lower()
-    await enforce_rate_limit(
-        session,
-        scope="auth-login-email-ip",
-        subject=f"{email}:{client_ip}",
-        limit=20,
-        window=timedelta(minutes=15),
-    )
+    # Сначала всегда блокируем email, затем пару. До результата проверки пароля
+    # другая попытка по этому email не сможет пройти по старому значению риска.
+    risk = await lock_counter(session, "auth-login-email", email)
+    pair = await lock_counter(session, "auth-login-email-ip", f"{email}:{client_ip}")
+    now = await session.scalar(select(func.clock_timestamp()))
+    window = timedelta(minutes=15)
+    check_window(pair, now, window, settings.limits.failed_pair)
+    errors = [at for at in risk.attempts if at > now - window]
+    threshold = settings.limits.challenge
+    if len(errors) >= threshold:
+        require_proof(payload.proof, pair.subject_hash, errors[-1], now, len(errors) - threshold)
     user = await session.scalar(select(User).where(User.email == email))
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(payload.password, user.password_hash)
-    ):
+    password_hash = user.password_hash if user else _dummy_hash
+    valid = await run_in_threadpool(verify_password, payload.password, password_hash)
+    if user is None or not user.is_active or not valid:
+        failed_at = await session.scalar(select(func.clock_timestamp()))
+        pair.attempts = [*pair.attempts, failed_at]
+        risk.attempts = [*errors, failed_at][-(threshold + 6) :]
+        risk.expires_at = pair.expires_at = failed_at + window
+        await session.commit()
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    await session.delete(risk)
+    if not pair.attempts:
+        await session.delete(pair)
     token_session = TokenSession(
         user_id=user.id,
         expires_at=datetime.now(UTC) + timedelta(minutes=settings.access_token_minutes),

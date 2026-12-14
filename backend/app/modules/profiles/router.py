@@ -6,7 +6,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.db.session import get_db
+from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import (
@@ -66,6 +68,9 @@ async def create_my_profile(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> PlayerProfile:
+    await enforce_rate_limit(
+        session, scope="profile", subject=str(user.id), limit=settings.limits.profile
+    )
     if not data.nickname:
         raise HTTPException(status_code=422, detail="nickname is required")
     if await _profile_query(session, user.id) is not None:
@@ -98,6 +103,9 @@ async def update_my_profile(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> PlayerProfile:
+    await enforce_rate_limit(
+        session, scope="profile", subject=str(user.id), limit=settings.limits.profile
+    )
     profile = await _profile_query(session, user.id)
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")

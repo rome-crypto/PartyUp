@@ -10,4 +10,4 @@ The API container applies Alembic migrations before starting. PostgreSQL is publ
 
 For local checks with Python 3.14, install the package with development dependencies using `pip install -e ".[dev]"`, then run `ruff check .`, `ruff format --check .`, and `pytest -v` from this directory.
 
-`DEBUG=false` requires `JWT_SECRET_KEY` to be set explicitly. Never reuse a secret between environments.
+`JWT_SECRET_KEY` is required in every mode (at least 32 characters). Never reuse a secret between environments.

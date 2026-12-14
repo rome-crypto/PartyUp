@@ -45,7 +45,7 @@ backend/app/api/v1/router.py подключает функциональные �
 
 ## Доступ к данным и миграции
 
-Модели SQLAlchemy находятся в backend/app/modules/*/models.py. Подключение к PostgreSQL и базовая metadata находятся в backend/app/db/. Миграции Alembic — в backend/migrations/versions/; при запуске API через Compose выполняется alembic upgrade head. Модуль abuse хранит HMAC-ключи счётчиков фиксированных окон в PostgreSQL, чтобы лимиты были общими для процессов API; просроченные счётчики периодически удаляются.
+Модели SQLAlchemy находятся в backend/app/modules/*/models.py. Подключение к PostgreSQL и базовая metadata находятся в backend/app/db/. Миграции Alembic — в backend/migrations/versions/; при запуске API через Compose выполняется alembic upgrade head. Модуль abuse использует общие для процессов API [скользящие окна PostgreSQL](security.md#ограничения-запросов).
 
 Ключевые ограничения данных заданы внешними ключами, уникальностью и check constraints. Удаление аккаунта каскадно удаляет его профиль и связанные с ним записи согласно FK в миграциях.
 
@@ -67,7 +67,6 @@ backend/app/api/v1/router.py подключает функциональные �
 ## Границы и текущие ограничения
 
 - Chat API работает поверх обычных HTTP GET/POST запросов; WebSocket и push-доставка не реализованы.
-- Отправка сообщений ограничена 20 сообщениями за минуту на отправителя.
 - Frontend хранит демонстрационные данные отдельно и пока не использует API.
 - Подтверждение электронной почты и вход через Steam не реализованы.
 - Workflow frontend проверяет сборку TypeScript/Vite; frontend-тестов в текущем package.json нет.

@@ -237,8 +237,7 @@ def test_core_user_journey() -> None:
                 client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
             )
         like_statuses = [response.status_code for response in like_attempts]
-        assert like_statuses.count(200) >= 30
-        assert 429 in like_statuses
+        assert like_statuses == [200] * 60 + [429]
         offline_profile = client.put(
             "/api/v1/profiles/me", headers=headers_b, json={"is_searching": False}
         )
@@ -265,7 +264,7 @@ def test_core_user_journey() -> None:
             json={"body": "Hi, want to play?"},
         )
         assert sent.status_code == 201, sent.text
-        for index in range(19):
+        for index in range(59):
             repeated_message = client.post(
                 f"/api/v1/matches/{match_id}/messages",
                 headers=headers_a,
@@ -278,7 +277,7 @@ def test_core_user_journey() -> None:
             json={"body": "This message exceeds the limit"},
         )
         assert rate_limited_message.status_code == 429
-        history = client.get(f"/api/v1/matches/{match_id}/messages", headers=headers_b)
+        history = client.get(f"/api/v1/matches/{match_id}/messages?limit=60", headers=headers_b)
         assert history.status_code == 200
         assert any(message["body"] == "Hi, want to play?" for message in history.json())
 
@@ -450,7 +449,7 @@ def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> No
         match_id = matches.json()[0]["id"]
 
         message_url = f"/api/v1/matches/{match_id}/messages"
-        message_barrier = Barrier(41)
+        message_barrier = Barrier(61)
 
         def send_parallel_message(index: int) -> object:
             message_barrier.wait(timeout=10)
@@ -460,12 +459,12 @@ def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> No
                 json={"body": f"Parallel message {index}"},
             )
 
-        with ThreadPoolExecutor(max_workers=41) as executor:
-            messages = list(executor.map(send_parallel_message, range(41)))
+        with ThreadPoolExecutor(max_workers=61) as executor:
+            messages = list(executor.map(send_parallel_message, range(61)))
         statuses = [response.status_code for response in messages]
         successful_messages = statuses.count(201)
-        assert 20 <= successful_messages <= 40
-        assert statuses.count(429) == 41 - successful_messages
+        assert successful_messages == 60
+        assert statuses.count(429) == 1
     finally:
         for token in tokens:
             client.delete(

@@ -4,6 +4,15 @@ from pydantic import ValidationError
 from app.modules.profiles.schemas import ProfileUpdate
 
 
+def test_profile_size_limits() -> None:
+    roles = ["carry", "mid", "offlane", "soft_support", "hard_support"]
+    ProfileUpdate(bio="я" * 500, role_codes=roles)
+    with pytest.raises(ValidationError):
+        ProfileUpdate(bio="я" * 501)
+    with pytest.raises(ValidationError):
+        ProfileUpdate(role_codes=[*roles, "mid"])
+
+
 def test_profile_nickname_trims_outer_whitespace_and_preserves_internal_spaces() -> None:
     profile = ProfileUpdate.model_validate({"nickname": "  Player One\t"})
 

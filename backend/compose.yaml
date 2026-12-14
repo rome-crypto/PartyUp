@@ -24,12 +24,25 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in backend/.env}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       DEBUG: ${DEBUG:-false}
+      LIMITS__IP: ${LIMITS__IP:-600}
+      LIMITS__ACCOUNT: ${LIMITS__ACCOUNT:-300}
+      LIMITS__SEARCH: ${LIMITS__SEARCH:-60}
+      LIMITS__PROFILE: ${LIMITS__PROFILE:-10}
+      LIMITS__BLOCKS: ${LIMITS__BLOCKS:-30}
+      LIMITS__LIKES: ${LIMITS__LIKES:-60}
+      LIMITS__MESSAGES: ${LIMITS__MESSAGES:-60}
+      LIMITS__REPORTS: ${LIMITS__REPORTS:-5}
+      LIMITS__REGISTRATION: ${LIMITS__REGISTRATION:-5}
+      LIMITS__LOGIN: ${LIMITS__LOGIN:-10}
+      LIMITS__FAILED_PAIR: ${LIMITS__FAILED_PAIR:-5}
+      LIMITS__CHALLENGE: ${LIMITS__CHALLENGE:-10}
+      MAX_BODY_BYTES: ${MAX_BODY_BYTES:-65536}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --no-proxy-headers --host 0.0.0.0 --port 8000"
 
 volumes:
   postgres_data:

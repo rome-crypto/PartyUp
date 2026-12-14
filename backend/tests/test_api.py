@@ -7,7 +7,8 @@ client = TestClient(app)
 
 
 def test_root() -> None:
-    response = client.get("/")
+    with TestClient(app) as root_client:
+        response = root_client.get("/")
 
     assert response.status_code == 200
     assert response.json()["message"] == "Welcome to PartyUp API"

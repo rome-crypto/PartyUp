@@ -5,6 +5,7 @@ export type Player = {
   nickname: string
   likedYou?: boolean
   steamUrl?: string
+  hasMicrophone?: boolean | null
   mmr: number
   positions: Position[]
   region: string
@@ -16,6 +17,7 @@ export type Player = {
 const demoPlayers: Player[] = [
   {
     id: 'mira',
+    hasMicrophone: true,
     nickname: 'MiraBloom',
     likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mirabloom/',
@@ -28,6 +30,7 @@ const demoPlayers: Player[] = [
   },
   {
     id: 'iron',
+    hasMicrophone: false,
     nickname: 'IronLane',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-ironlane/',
     mmr: 4080,
@@ -39,6 +42,7 @@ const demoPlayers: Player[] = [
   },
   {
     id: 'ember',
+    hasMicrophone: true,
     nickname: 'EmberEcho',
     likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-emberecho/',
@@ -51,6 +55,7 @@ const demoPlayers: Player[] = [
   },
   {
     id: 'mint',
+    hasMicrophone: null,
     nickname: 'MintWard',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-mintward/',
     mmr: 3220,
@@ -62,6 +67,7 @@ const demoPlayers: Player[] = [
   },
   {
     id: 'river',
+    hasMicrophone: false,
     nickname: 'RiverRune',
     likedYou: true,
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-riverrune/',
@@ -74,6 +80,7 @@ const demoPlayers: Player[] = [
   },
   {
     id: 'north',
+    hasMicrophone: true,
     nickname: 'NorthStar',
     steamUrl: 'https://steamcommunity.com/id/partyup-demo-northstar/',
     mmr: 2650,

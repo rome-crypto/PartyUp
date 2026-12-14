@@ -15,6 +15,7 @@ export type Profile = {
   positions: string[]
   language: string
   playStyle: string
+  hasMicrophone: boolean
   looking: boolean
 }
 
@@ -76,6 +77,7 @@ export default function ProfilePage({ profile, onSave }: Props) {
       positions: selectedPositions,
       language: readField('language'),
       playStyle: readField('playStyle'),
+      hasMicrophone: data.has('hasMicrophone'),
       looking: data.has('looking'),
     })
     setError('')
@@ -178,6 +180,10 @@ export default function ProfilePage({ profile, onSave }: Props) {
           </fieldset>
 
           <label className="mt-5 flex items-center gap-2">
+            <input type="checkbox" name="hasMicrophone" defaultChecked={profile.hasMicrophone ?? false} />
+            Есть микрофон
+          </label>
+          <label className="mt-4 flex items-center gap-2">
             <input type="checkbox" name="looking" defaultChecked={profile.looking ?? true} />
             Ищу тиммейтов
           </label>

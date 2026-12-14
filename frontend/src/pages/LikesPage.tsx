@@ -1,9 +1,9 @@
 import { ArrowLeft } from 'lucide-react'
 import PlayerCard from '../features/discovery/PlayerCard'
-import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 
 type Props = {
+  players: Player[]
   matches: Player[]
   likedPlayers: Player[]
   onToggleLike: (id: string) => void
@@ -11,7 +11,7 @@ type Props = {
   onOpenSearch: () => void
 }
 
-export default function LikesPage({ matches, likedPlayers, onToggleLike, onReport, onOpenSearch }: Props) {
+export default function LikesPage({ players, matches, likedPlayers, onToggleLike, onReport, onOpenSearch }: Props) {
   const incomingLikes = players.filter((player) =>
     player.likedYou && !likedPlayers.some((likedPlayer) => likedPlayer.id === player.id),
   )

@@ -2,7 +2,15 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
 
-export default function AuthPage({ onRegister }: { onRegister: (steamUrl: string) => void }) {
+const adminEmail = 'admin@partyup.test'
+const adminPassword = 'PartyUpDemo1'
+
+type Props = {
+  onRegister: (steamUrl: string) => void
+  onAdminLogin: () => void
+}
+
+export default function AuthPage({ onRegister, onAdminLogin }: Props) {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [steamError, setSteamError] = useState('')
@@ -23,6 +31,17 @@ export default function AuthPage({ onRegister }: { onRegister: (steamUrl: string
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
+
+    if (String(data.get('email')).trim().toLowerCase() === adminEmail) {
+      if (register) {
+        setError('Этот адрес занят тестовым администратором.')
+      } else if (data.get('password') === adminPassword) {
+        onAdminLogin()
+      } else {
+        setError('Неверный пароль администратора.')
+      }
+      return
+    }
 
     if (register) {
       if (data.get('password') !== data.get('confirmPassword')) {
@@ -49,6 +68,15 @@ export default function AuthPage({ onRegister }: { onRegister: (steamUrl: string
       <img src="/partyup.svg" className="mx-auto mb-4 size-12" alt="" />
       <h1>{register ? 'Регистрация' : 'Вход'}</h1>
       <p className="mt-3 text-sm text-muted">Пока это демо. Для проверки формы используй тестовые данные.</p>
+
+      {!register && (
+        <div className="mt-5 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm">
+          <p className="font-bold text-accent">Демо-вход администратора</p>
+          <p className="mt-1 flex flex-wrap justify-center gap-x-4">
+            <code>{adminEmail}</code> <code>{adminPassword}</code>
+          </p>
+        </div>
+      )}
 
       <form
         key={register ? 'register' : 'login'}

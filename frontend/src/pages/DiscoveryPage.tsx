@@ -1,18 +1,18 @@
 import { ArrowDownUp, ChevronDown, Globe2, Languages, Mic, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
 import { useState } from 'react'
 import PlayerCard from '../features/discovery/PlayerCard'
-import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 import { languages, positions, regions } from '../shared/profileOptions'
 
 type Props = {
+  players: Player[]
   likedIds: string[]
   matches: Player[]
   onToggleLike: (id: string) => void
   onReport: (player: Player) => void
 }
 
-export default function DiscoveryPage({ likedIds, matches, onToggleLike, onReport }: Props) {
+export default function DiscoveryPage({ players, likedIds, matches, onToggleLike, onReport }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')

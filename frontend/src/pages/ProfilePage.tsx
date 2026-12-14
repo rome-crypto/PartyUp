@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { languages, positions, regions } from '../shared/profileOptions'
 import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
+import MyReports from '../features/reports/MyReports'
+import type { Report } from '../features/reports/reports'
 import RankMedal from '../shared/ui/RankMedal'
 
 export type Profile = {
@@ -15,15 +17,18 @@ export type Profile = {
   positions: string[]
   language: string
   playStyle: string
+  hasMicrophone: boolean
   looking: boolean
 }
 
 type Props = {
+  reports: Report[]
+  onRead: () => void
   profile: Partial<Profile>
   onSave: (profile: Profile) => void
 }
 
-export default function ProfilePage({ profile, onSave }: Props) {
+export default function ProfilePage({ profile, onSave, reports, onRead }: Props) {
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [mmr, setMmr] = useState(profile.mmr?.toString() ?? '')
@@ -76,6 +81,7 @@ export default function ProfilePage({ profile, onSave }: Props) {
       positions: selectedPositions,
       language: readField('language'),
       playStyle: readField('playStyle'),
+      hasMicrophone: data.has('hasMicrophone'),
       looking: data.has('looking'),
     })
     setError('')
@@ -84,7 +90,10 @@ export default function ProfilePage({ profile, onSave }: Props) {
 
   return (
     <main className="wrapper profile">
-      <h1>Моя анкета</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>Моя анкета</h1>
+        <MyReports reports={reports} onRead={onRead} />
+      </div>
       <p className="mt-3 text-muted">Расскажи о себе и о том, как ты играешь в Dota 2.</p>
 
       <form className="mt-8 space-y-6" onSubmit={saveProfile} onChange={clearMessage}>
@@ -178,6 +187,10 @@ export default function ProfilePage({ profile, onSave }: Props) {
           </fieldset>
 
           <label className="mt-5 flex items-center gap-2">
+            <input type="checkbox" name="hasMicrophone" defaultChecked={profile.hasMicrophone ?? false} />
+            Есть микрофон
+          </label>
+          <label className="mt-4 flex items-center gap-2">
             <input type="checkbox" name="looking" defaultChecked={profile.looking ?? true} />
             Ищу тиммейтов
           </label>

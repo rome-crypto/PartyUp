@@ -3,6 +3,9 @@ import { Heart, LogIn, Search, UserRound } from 'lucide-react'
 import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 import ReportDialog from '../features/reports/ReportDialog'
+import { demoReports } from '../features/reports/reports'
+import type { Decision, Report } from '../features/reports/reports'
+import AdminPage from '../pages/AdminPage'
 import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
@@ -14,11 +17,15 @@ export default function App() {
   const [profile, setProfile] = useState<Partial<Profile>>({})
   const [likedIds, setLikedIds] = useState<string[]>([])
   const [reportTarget, setReportTarget] = useState<Player | null>(null)
-  const [reports, setReports] = useState<Record<string, string>>({})
+  const [reports, setReports] = useState<Report[]>(demoReports)
+  const [blockedIds, setBlockedIds] = useState<string[]>([])
+  const visiblePlayers = players.filter((player) => !blockedIds.includes(player.id))
+  const myReports = reports.filter((report) => report.mine)
+  const openReport = myReports.find((report) => report.playerId === reportTarget?.id && !report.decision)
   const likedPlayers: Player[] = []
 
   for (const id of likedIds) {
-    const player = players.find((player) => player.id === id)
+    const player = visiblePlayers.find((player) => player.id === id)
     if (player) {
       likedPlayers.push(player)
     }
@@ -33,6 +40,47 @@ export default function App() {
       }
       return [id, ...previous]
     })
+  }
+
+  function addReport(reason: string) {
+    if (!reportTarget || openReport) return
+    const report: Report = {
+      id: reports.length + 1,
+      playerId: reportTarget.id,
+      nickname: reportTarget.nickname,
+      author: profile.nickname || 'Демо-игрок',
+      mine: true,
+      reason,
+      createdAt: Date.now(),
+    }
+    setReports([report, ...reports])
+  }
+
+  function resolveReport(id: number, decision: Decision, reply: string, block: boolean) {
+    const target = reports.find((report) => report.id === id)
+    if (!target || target.decision) return
+    setReports(reports.map((report) =>
+      report.id === id ? { ...report, decision, reply, unread: report.mine } : report,
+    ))
+    if (block && decision === 'Нарушение подтверждено') {
+      setBlockedIds([...blockedIds, target.playerId])
+    }
+  }
+
+  function markRead() {
+    setReports(reports.map((report) => report.unread ? { ...report, unread: false } : report))
+  }
+
+  if (page === 'admin') {
+    return (
+      <AdminPage
+        reports={reports}
+        blockedIds={blockedIds}
+        onResolve={resolveReport}
+        onUnblock={(id) => setBlockedIds(blockedIds.filter((blockedId) => blockedId !== id))}
+        onLogout={() => setPage('profile')}
+      />
+    )
   }
 
   return (
@@ -63,6 +111,7 @@ export default function App() {
 
       {page === 'discovery' && (
         <DiscoveryPage
+          players={visiblePlayers}
           likedIds={likedIds}
           matches={matches}
           onToggleLike={toggleLike}
@@ -71,6 +120,7 @@ export default function App() {
       )}
       {page === 'likes' && (
         <LikesPage
+          players={visiblePlayers}
           matches={matches}
           likedPlayers={likedPlayers}
           onToggleLike={toggleLike}
@@ -78,15 +128,20 @@ export default function App() {
           onOpenSearch={() => setPage('discovery')}
         />
       )}
-      {page === 'profile' && <ProfilePage profile={profile} onSave={setProfile} />}
+      {page === 'profile' && (
+        <ProfilePage profile={profile} onSave={setProfile} reports={myReports} onRead={markRead} />
+      )}
       {page === 'auth' && (
-        <AuthPage onRegister={(steamUrl) => setProfile((previous) => ({ ...previous, steamUrl }))} />
+        <AuthPage
+          onAdminLogin={() => setPage('admin')}
+          onRegister={(steamUrl) => setProfile((previous) => ({ ...previous, steamUrl }))}
+        />
       )}
       {reportTarget && (
         <ReportDialog
           nickname={reportTarget.nickname}
-          savedReason={reports[reportTarget.id]}
-          onSave={(reason) => setReports({ ...reports, [reportTarget.id]: reason })}
+          savedReason={openReport?.reason}
+          onSave={addReport}
           onClose={() => setReportTarget(null)}
         />
       )}

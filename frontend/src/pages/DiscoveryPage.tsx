@@ -1,24 +1,25 @@
-import { ArrowDownUp, ChevronDown, Globe2, Languages, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, Globe2, Languages, Mic, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
 import { useState } from 'react'
 import PlayerCard from '../features/discovery/PlayerCard'
-import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 import { languages, positions, regions } from '../shared/profileOptions'
 
 type Props = {
+  players: Player[]
   likedIds: string[]
   matches: Player[]
   onToggleLike: (id: string) => void
   onReport: (player: Player) => void
 }
 
-export default function DiscoveryPage({ likedIds, matches, onToggleLike, onReport }: Props) {
+export default function DiscoveryPage({ players, likedIds, matches, onToggleLike, onReport }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
   const [language, setLanguage] = useState('')
   const [minMmr, setMinMmr] = useState('')
   const [maxMmr, setMaxMmr] = useState('')
+  const [microphone, setMicrophone] = useState('')
   const [sort, setSort] = useState('')
   const search = nickname.trim().toLowerCase()
 
@@ -34,6 +35,7 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike, onRepor
     && (!position || player.positions.some((role) => role === position))
     && (!region || player.region === region)
     && (!language || player.language === language)
+    && (!microphone || player.hasMicrophone === (microphone === 'yes'))
     && (!minMmr || player.mmr >= Number(minMmr))
     && (!maxMmr || player.mmr <= Number(maxMmr)),
   )
@@ -46,6 +48,7 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike, onRepor
     setPosition('')
     setRegion('')
     setLanguage('')
+    setMicrophone('')
     setMinMmr('')
     setMaxMmr('')
   }
@@ -97,7 +100,7 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike, onRepor
         <label className="control">
           <Swords />
           <select aria-label="Позиция" value={position} onChange={(event) => setPosition(event.target.value)}>
-            <option value="">Любая позиция</option>
+            <option value="">Позиция</option>
             {positions.map((option) => <option key={option}>{option}</option>)}
           </select>
           <ChevronDown />
@@ -105,7 +108,7 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike, onRepor
         <label className="control">
           <Globe2 />
           <select aria-label="Регион" value={region} onChange={(event) => setRegion(event.target.value)}>
-            <option value="">Любой регион</option>
+            <option value="">Регион</option>
             {regions.map((option) => <option key={option}>{option}</option>)}
           </select>
           <ChevronDown />
@@ -113,12 +116,21 @@ export default function DiscoveryPage({ likedIds, matches, onToggleLike, onRepor
         <label className="control">
           <Languages />
           <select aria-label="Язык общения" value={language} onChange={(event) => setLanguage(event.target.value)}>
-            <option value="">Любой язык</option>
+            <option value="">Язык</option>
             {languages.map((option) => <option key={option}>{option}</option>)}
           </select>
           <ChevronDown />
         </label>
-        <button type="button" className="control justify-center" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
+        <label className="control">
+          <Mic />
+          <select aria-label="Микрофон" value={microphone} onChange={(event) => setMicrophone(event.target.value)}>
+            <option value="">Микрофон · Все</option>
+            <option value="yes">С микрофоном</option>
+            <option value="no">Без микрофона</option>
+          </select>
+          <ChevronDown />
+        </label>
+        <button type="button" className="control justify-center max-lg:col-span-2" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
           <RotateCcw />
           <span className="lg:hidden">Сбросить</span>
         </button>

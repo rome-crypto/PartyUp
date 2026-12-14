@@ -1,4 +1,4 @@
-import { Cross, Flag, Globe2, Heart, Languages, Shield, Sword, Swords, WandSparkles } from 'lucide-react'
+import { Cross, Flag, Globe2, Heart, Languages, Mic, MicOff, CircleHelp, Shield, Sword, Swords, WandSparkles } from 'lucide-react'
 import RankMedal from '../../shared/ui/RankMedal'
 import steamIcon from '../../shared/ui/steam.svg'
 import type { Player } from './players'
@@ -21,6 +21,11 @@ const roles = {
 }
 
 export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggleLike, onReport }: Props) {
+  const MicIcon = player.hasMicrophone == null ? CircleHelp : player.hasMicrophone ? Mic : MicOff
+  let micLabel = 'Микрофон не указан'
+  if (player.hasMicrophone === true) micLabel = 'Есть микрофон'
+  if (player.hasMicrophone === false) micLabel = 'Без микрофона'
+
   return (
     <article className="player-card">
       <header className="relative flex items-center gap-3.5 pr-14">
@@ -28,6 +33,9 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggl
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="min-w-0 text-xl font-extrabold tracking-tight wrap-anywhere">{player.nickname}</h3>
+            <span role="img" aria-label={micLabel} title={micLabel} className={player.hasMicrophone ? 'text-accent' : 'text-muted'}>
+              <MicIcon size={16} />
+            </span>
             {steamUrl && (
               <a
                 href={steamUrl}

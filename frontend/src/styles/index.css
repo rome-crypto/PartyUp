@@ -99,7 +99,7 @@
   }
 
   .filters {
-    @apply mt-5 mb-8 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[1fr_1.25fr_1fr_1fr_1fr_50px];
+    @apply mt-5 mb-8 grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[1fr_1.3fr_1fr_1fr_0.95fr_1.2fr_50px];
   }
 
   .control {
@@ -235,7 +235,7 @@
   }
 }
 
-@media (width < 560px), (1024px <= width < 1200px) {
+@media (width < 560px), (1024px <= width < 1300px) {
   .control select {
     padding-inline: 10px 24px;
     font-size: 13px;

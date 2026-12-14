@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class PreferencesUpdate(BaseModel):
@@ -21,11 +21,12 @@ class PreferencesUpdate(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    nickname: str | None = Field(default=None, min_length=1, max_length=32)
+    nickname: str | None = Field(default=None, min_length=1, max_length=40)
     avatar_url: str | None = Field(default=None, max_length=2048)
     age: int | None = Field(default=None, ge=1, le=120)
     language: str | None = Field(default=None, max_length=16)
     play_style: str | None = Field(default=None, max_length=100)
+    has_microphone: bool | None = None
     steam_id: str | None = Field(default=None, max_length=32)
     mmr: int | None = Field(default=None, ge=0)
     rank: str | None = Field(default=None, max_length=32)
@@ -34,6 +35,13 @@ class ProfileUpdate(BaseModel):
     is_searching: bool | None = None
     role_codes: list[str] | None = None
     preferences: PreferencesUpdate | None = None
+
+    @field_validator("nickname", mode="before")
+    @classmethod
+    def trim_nickname(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
     @model_validator(mode="after")
     def reject_null_non_nullable_fields(self) -> ProfileUpdate:
@@ -60,7 +68,7 @@ class RoleRead(BaseModel):
     name: str
 
 
-class ProfileRead(BaseModel):
+class PublicProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -69,7 +77,7 @@ class ProfileRead(BaseModel):
     age: int | None
     language: str | None
     play_style: str | None
-    steam_id: str | None
+    has_microphone: bool | None
     mmr: int | None
     rank: str | None
     region: str | None
@@ -78,4 +86,8 @@ class ProfileRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     preferred_roles: list[RoleRead]
+
+
+class ProfileRead(PublicProfileRead):
+    steam_id: str | None
     preferences: PreferencesRead | None

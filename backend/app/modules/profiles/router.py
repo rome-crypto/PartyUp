@@ -2,14 +2,21 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.session import get_db
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
-from app.modules.profiles.models import GameRole, PlayerBlock, PlayerPreference, PlayerProfile
-from app.modules.profiles.schemas import ProfileRead, ProfileUpdate
+from app.modules.profiles.models import (
+    GameRole,
+    PlayerBlock,
+    PlayerMatch,
+    PlayerPreference,
+    PlayerProfile,
+)
+from app.modules.profiles.schemas import ProfileRead, ProfileUpdate, PublicProfileRead
 
 router = APIRouter(prefix="/profiles", tags=["Profiles"])
 
@@ -23,6 +30,24 @@ async def _profile_query(session: AsyncSession, user_id: UUID) -> PlayerProfile 
         )
     )
     return result.scalar_one_or_none()
+
+
+async def _commit_profile(
+    session: AsyncSession, *, steam_id: str | None, profile_id: UUID | None
+) -> None:
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if steam_id is not None:
+            query = select(PlayerProfile.id).where(PlayerProfile.steam_id == steam_id)
+            if profile_id is not None:
+                query = query.where(PlayerProfile.id != profile_id)
+            if await session.scalar(query) is not None:
+                raise HTTPException(
+                    status_code=409, detail="Steam ID is already linked to another profile"
+                ) from exc
+        raise HTTPException(status_code=409, detail="Profile conflicts with existing data") from exc
 
 
 @router.get("/me", response_model=ProfileRead)
@@ -63,7 +88,7 @@ async def create_my_profile(
     if data.preferences is not None:
         profile.preferences = PlayerPreference(**data.preferences.model_dump(exclude_unset=True))
 
-    await session.commit()
+    await _commit_profile(session, steam_id=profile.steam_id, profile_id=None)
     return await _profile_query(session, user.id)  # type: ignore[return-value]
 
 
@@ -111,11 +136,11 @@ async def update_my_profile(
         for key, value in preference_updates.items():
             setattr(profile.preferences, key, value)
 
-    await session.commit()
+    await _commit_profile(session, steam_id=profile.steam_id, profile_id=profile.id)
     return await _profile_query(session, user.id)  # type: ignore[return-value]
 
 
-@router.get("/{profile_id}", response_model=ProfileRead)
+@router.get("/{profile_id}", response_model=PublicProfileRead)
 async def get_profile(
     profile_id: UUID,
     user: User = Depends(get_current_user),
@@ -123,7 +148,7 @@ async def get_profile(
 ) -> PlayerProfile:
     result = await session.execute(
         select(PlayerProfile)
-        .where(PlayerProfile.id == profile_id, PlayerProfile.is_searching.is_(True))
+        .where(PlayerProfile.id == profile_id)
         .options(
             selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
         )
@@ -132,7 +157,8 @@ async def get_profile(
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
     viewer_profile = await _profile_query(session, user.id)
-    if viewer_profile is not None:
+    is_viewing_self = viewer_profile is not None and viewer_profile.id == profile.id
+    if viewer_profile is not None and not is_viewing_self:
         blocked = await session.scalar(
             select(PlayerBlock.id).where(
                 or_(
@@ -144,5 +170,20 @@ async def get_profile(
             )
         )
         if blocked is not None:
+            raise HTTPException(status_code=404, detail="Profile not found")
+    if not profile.is_searching and not is_viewing_self:
+        if viewer_profile is None:
+            raise HTTPException(status_code=404, detail="Profile not found")
+        match = await session.scalar(
+            select(PlayerMatch.id).where(
+                or_(
+                    (PlayerMatch.profile_low_id == viewer_profile.id)
+                    & (PlayerMatch.profile_high_id == profile.id),
+                    (PlayerMatch.profile_low_id == profile.id)
+                    & (PlayerMatch.profile_high_id == viewer_profile.id),
+                )
+            )
+        )
+        if match is None:
             raise HTTPException(status_code=404, detail="Profile not found")
     return profile

@@ -57,6 +57,8 @@ pytest -v
 
 Тесты backend используют PostgreSQL; DATABASE_URL и JWT_SECRET_KEY должны указывать на тестовое окружение. В GitHub Actions для backend поднимается отдельный сервис PostgreSQL 17.
 
+Для быстрой проверки валидации анкеты без запуска PostgreSQL можно отдельно выполнить `python -m pytest -v tests/test_profile_schemas.py` из `backend/`.
+
 Чтобы вручную применить миграции из настроенного backend-окружения:
 
 ~~~sh

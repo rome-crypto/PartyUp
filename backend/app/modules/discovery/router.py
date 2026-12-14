@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,29 +9,44 @@ from app.db.session import get_db
 from app.modules.accounts.models import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.profiles.models import GameRole, PlayerBlock, PlayerProfile
-from app.modules.profiles.schemas import ProfileRead
+from app.modules.profiles.schemas import PublicProfileRead
 
 router = APIRouter(prefix="/discovery", tags=["Discovery"])
 
 
-@router.get("", response_model=list[ProfileRead])
+@router.get("", response_model=list[PublicProfileRead])
 async def search_profiles(
-    nickname: str | None = Query(default=None, max_length=32),
+    nickname: str | None = Query(default=None, max_length=40),
     role: str | None = Query(default=None, max_length=32),
     region: str | None = Query(default=None, max_length=32),
     language: str | None = Query(default=None, max_length=16),
     mmr_min: int | None = Query(default=None, ge=0),
     mmr_max: int | None = Query(default=None, ge=0),
+    sort: Literal["recent", "mmr_asc", "mmr_desc"] = Query(default="recent"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> list[PlayerProfile]:
-    viewer_profile_id = await session.scalar(
-        select(PlayerProfile.id).where(PlayerProfile.user_id == user.id)
+    viewer_profile = await session.scalar(
+        select(PlayerProfile)
+        .where(PlayerProfile.user_id == user.id)
+        .options(selectinload(PlayerProfile.preferences))
     )
-    if viewer_profile_id is None:
+    if viewer_profile is None:
         raise HTTPException(status_code=409, detail="Create your player profile first")
+    preferences = viewer_profile.preferences
+    region_filter = region or (preferences.preferred_region if preferences is not None else None)
+    language_filter = language or (
+        preferences.preferred_language if preferences is not None else None
+    )
+    mmr_min_filter = mmr_min
+    if mmr_min_filter is None and preferences is not None:
+        mmr_min_filter = preferences.mmr_min
+    mmr_max_filter = mmr_max
+    if mmr_max_filter is None and preferences is not None:
+        mmr_max_filter = preferences.mmr_max
+
     query = (
         select(PlayerProfile)
         .where(PlayerProfile.is_searching.is_(True), PlayerProfile.user_id != user.id)
@@ -38,8 +55,8 @@ async def search_profiles(
                 select(PlayerBlock.id).where(
                     or_(
                         (PlayerBlock.blocker_profile_id == PlayerProfile.id)
-                        & (PlayerBlock.blocked_profile_id == viewer_profile_id),
-                        (PlayerBlock.blocker_profile_id == viewer_profile_id)
+                        & (PlayerBlock.blocked_profile_id == viewer_profile.id),
+                        (PlayerBlock.blocker_profile_id == viewer_profile.id)
                         & (PlayerBlock.blocked_profile_id == PlayerProfile.id),
                     )
                 )
@@ -48,24 +65,27 @@ async def search_profiles(
         .options(
             selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
         )
-        .order_by(PlayerProfile.updated_at.desc())
     )
+    if preferences is not None and preferences.mic_required:
+        query = query.where(PlayerProfile.has_microphone.is_(True))
     if nickname:
         query = query.where(PlayerProfile.nickname.ilike(f"%{nickname}%"))
     if role:
         query = query.where(PlayerProfile.preferred_roles.any(GameRole.code == role))
-    if region:
-        query = query.where(PlayerProfile.region == region)
-    if mmr_min is not None:
-        query = query.where(PlayerProfile.mmr >= mmr_min)
-    if mmr_max is not None:
-        query = query.where(PlayerProfile.mmr <= mmr_max)
-    if language:
-        query = query.where(
-            or_(
-                PlayerProfile.language == language,
-                PlayerProfile.preferences.has(preferred_language=language),
-            )
+    if region_filter:
+        query = query.where(PlayerProfile.region == region_filter)
+    if mmr_min_filter is not None:
+        query = query.where(PlayerProfile.mmr >= mmr_min_filter)
+    if mmr_max_filter is not None:
+        query = query.where(PlayerProfile.mmr <= mmr_max_filter)
+    if language_filter:
+        query = query.where(PlayerProfile.language == language_filter)
+    if sort == "recent":
+        query = query.order_by(PlayerProfile.updated_at.desc(), PlayerProfile.id)
+    else:
+        mmr_order = PlayerProfile.mmr.asc() if sort == "mmr_asc" else PlayerProfile.mmr.desc()
+        query = query.order_by(
+            mmr_order.nulls_last(), PlayerProfile.updated_at.desc(), PlayerProfile.id
         )
     result = await session.execute(query.limit(limit).offset(offset))
     return list(result.scalars().unique().all())

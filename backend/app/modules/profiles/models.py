@@ -10,6 +10,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Table,
@@ -60,11 +61,12 @@ class PlayerProfile(Base):
         unique=True,
         nullable=False,
     )
-    nickname: Mapped[str] = mapped_column(String(32), nullable=False)
+    nickname: Mapped[str] = mapped_column(String(40), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     age: Mapped[int | None] = mapped_column(Integer)
     language: Mapped[str | None] = mapped_column(String(16))
     play_style: Mapped[str | None] = mapped_column(String(100))
+    has_microphone: Mapped[bool | None] = mapped_column(Boolean)
     steam_id: Mapped[str | None] = mapped_column(String(32), unique=True)
     mmr: Mapped[int | None] = mapped_column(Integer)
     rank: Mapped[str | None] = mapped_column(String(32))
@@ -170,6 +172,7 @@ class PlayerMatch(Base):
     __table_args__ = (
         CheckConstraint("profile_low_id < profile_high_id", name="ck_player_matches_ordered_pair"),
         UniqueConstraint("profile_low_id", "profile_high_id", name="uq_player_matches_pair"),
+        Index("ix_player_matches_profile_high_id", "profile_high_id"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
@@ -186,7 +189,7 @@ class PlayerMatch(Base):
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
-    __table_args__ = ()
+    __table_args__ = (Index("ix_chat_messages_match_created_id", "match_id", "created_at", "id"),)
 
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     match_id: Mapped[UUID] = mapped_column(

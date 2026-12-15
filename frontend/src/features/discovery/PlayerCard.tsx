@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Cross, Flag, Globe2, Heart, Languages, Mic, MicOff, CircleHelp, Shield, Sword, Swords, WandSparkles } from 'lucide-react'
 import RankMedal from '../../shared/ui/RankMedal'
 import steamIcon from '../../shared/ui/steam.svg'
@@ -8,7 +9,7 @@ type Props = {
   liked: boolean
   showMatch?: boolean
   steamUrl?: string
-  onToggleLike: (id: string) => void
+  onLike: (id: string) => void
   onReport: (player: Player) => void
 }
 
@@ -20,7 +21,8 @@ const roles = {
   'Полная поддержка': { icon: Cross, style: 'bg-teal-400/10 text-teal-300' },
 }
 
-export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggleLike, onReport }: Props) {
+export default function PlayerCard({ player, liked, showMatch, steamUrl, onLike, onReport }: Props) {
+  const [failedAvatar, setFailedAvatar] = useState('')
   const MicIcon = player.hasMicrophone == null ? CircleHelp : player.hasMicrophone ? Mic : MicOff
   let micLabel = 'Микрофон не указан'
   if (player.hasMicrophone === true) micLabel = 'Есть микрофон'
@@ -29,7 +31,14 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggl
   return (
     <article className="player-card">
       <header className="relative flex items-center gap-3.5 pr-14">
-        <span className="avatar" style={{ backgroundPosition: player.avatarPosition }} />
+        {player.avatarUrl && player.avatarUrl !== failedAvatar ? (
+          <img className="size-12 shrink-0 rounded-full object-cover" alt="" src={player.avatarUrl}
+            referrerPolicy="no-referrer" onError={() => setFailedAvatar(player.avatarUrl ?? '')} />
+        ) : (
+          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent font-bold text-black">
+            {player.nickname.slice(0, 2).toUpperCase()}
+          </span>
+        )}
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="min-w-0 text-xl font-extrabold tracking-tight wrap-anywhere">{player.nickname}</h3>
@@ -49,7 +58,7 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggl
               </a>
             )}
           </div>
-          <RankMedal mmr={player.mmr} />
+          {player.mmr === null ? <span className="text-sm text-muted">MMR не указан</span> : <RankMedal mmr={player.mmr} />}
         </div>
       </header>
 
@@ -63,33 +72,34 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onToggl
           )
         })}
       </ul>
-      <p className="my-4 flex-1 text-[15px] leading-relaxed text-zinc-300">{player.bio}</p>
+      <p className="my-4 flex-1 text-[15px] leading-relaxed text-zinc-300 wrap-anywhere">{player.bio}</p>
 
       <footer className="flex items-center justify-between gap-2 border-t border-line pt-4 max-[370px]:flex-wrap">
-        <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-muted max-[370px]:basis-full">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-muted wrap-anywhere max-[370px]:basis-full">
           <span className="inline-flex items-center gap-1.5"><Globe2 size={16} /> {player.region}</span>
           <span className="inline-flex items-center gap-1.5"><Languages size={16} /> {player.language}</span>
         </div>
         <button
           type="button"
           className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-red-400/10 hover:text-red-300"
-          aria-label={`Пожаловаться на ${player.nickname}`}
+          aria-label={`Пожаловаться на ${player.nickname} или заблокировать`}
           aria-haspopup="dialog"
-          title="Пожаловаться"
+          title="Пожаловаться или заблокировать"
           onClick={() => onReport(player)}
         >
           <Flag size={17} />
         </button>
         <button
           type="button"
-          className="like max-[370px]:flex-1"
-          onClick={() => onToggleLike(player.id)}
+          className="like max-[370px]:flex-1 disabled:cursor-default"
+          disabled={liked}
+          onClick={() => onLike(player.id)}
           aria-pressed={liked}
-          aria-label={`${liked ? 'Снять лайк' : 'Поставить лайк'} — ${player.nickname}`}
-          title={liked ? 'Снять лайк' : 'Поставить лайк'}
+          aria-label={`${liked ? 'Лайк поставлен' : 'Поставить лайк'} — ${player.nickname}`}
+          title={liked ? 'Лайк поставлен' : 'Поставить лайк'}
         >
           <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
-          <span role="status">{showMatch ? 'У вас мэтч' : liked ? 'Снять лайк' : 'Лайк'}</span>
+          <span role="status">{showMatch ? 'У вас мэтч' : liked ? 'Нравится' : 'Лайк'}</span>
         </button>
       </footer>
     </article>

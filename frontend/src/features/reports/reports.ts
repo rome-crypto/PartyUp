@@ -1,3 +1,19 @@
+export type MyReport = {
+  id: string
+  reported_profile_id: string
+  reason: string
+  status: string
+  created_at: string
+}
+
+export const statuses: Record<string, string> = {
+  open: 'На рассмотрении',
+  rejected: 'Отклонена',
+  confirmed: 'Нарушение подтверждено',
+  resolved: 'Рассмотрена',
+  closed: 'Закрыта',
+}
+
 export type Decision = 'Нарушение подтверждено' | 'Отклонена'
 
 export type Report = {

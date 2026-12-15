@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Heart, LogOut, Search, UserRound } from 'lucide-react'
-import { players } from '../features/discovery/players'
+import { loadPlayers } from '../features/discovery/loadPlayers'
+import MyReports from '../features/reports/MyReports'
+import type { MyReport } from '../features/reports/reports'
 import type { Player } from '../features/discovery/players'
 import ReportDialog from '../features/reports/ReportDialog'
-import { demoReports } from '../features/reports/reports'
-import type { Decision, Report } from '../features/reports/reports'
-import AdminPage from '../pages/AdminPage'
+import DemoAdmin from '../pages/AdminPage'
 import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
@@ -14,7 +14,7 @@ import { profileError, requestProfile } from '../features/profile/profile'
 import type { Profile } from '../features/profile/profile'
 import { logout, restoreSession } from '../features/auth/auth'
 import type { Session } from '../features/auth/auth'
-import { ApiError } from '../shared/api/client'
+import { apiRequest, ApiError } from '../shared/api/client'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(restoreSession)
@@ -65,7 +65,7 @@ export default function App() {
   }
 
   if (import.meta.env.DEV && admin) {
-    return <PlayerApp token="" onExpired={expire} steamUrl="" admin onLogout={() => setAdmin(false)} pending={false} />
+    return <DemoAdmin onLogout={() => setAdmin(false)} />
   }
 
   if (!session) {
@@ -88,13 +88,12 @@ export default function App() {
 type PlayerProps = {
   token: string
   onExpired: () => void
-  admin?: boolean
   steamUrl: string
   onLogout: () => void
   pending: boolean
 }
 
-function PlayerApp({ token, onExpired, admin, steamUrl, onLogout, pending }: PlayerProps) {
+function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProps) {
   const [page, setPage] = useState('profile')
   const [profile, setProfile] = useState<Profile | null>()
   const [loadError, setLoadError] = useState('')
@@ -115,72 +114,106 @@ function PlayerApp({ token, onExpired, admin, steamUrl, onLogout, pending }: Pla
     return () => { active = false }
   }, [token, retry])
 
-  const [likedIds, setLikedIds] = useState<string[]>([])
   const [reportTarget, setReportTarget] = useState<Player | null>(null)
-  const [reports, setReports] = useState<Report[]>(import.meta.env.DEV ? demoReports : [])
+  const [reports, setReports] = useState<MyReport[]>([])
   const [blockedIds, setBlockedIds] = useState<string[]>([])
-  const visiblePlayers = players.filter((player) => !blockedIds.includes(player.id))
-  const myReports = reports.filter((report) => report.mine)
-  const openReport = myReports.find((report) => report.playerId === reportTarget?.id && !report.decision)
-  const likedPlayers: Player[] = []
+  const [names, setNames] = useState<Record<string, string>>({})
+  const [lists, setLists] = useState<Awaited<ReturnType<typeof loadPlayers>>>()
+  const [refresh, setRefresh] = useState(0)
+  const [historyVersion, setHistoryVersion] = useState(0)
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [historyError, setHistoryError] = useState('')
+  const [playersError, setPlayersError] = useState('')
+  const [likePending, setLikePending] = useState(false)
+  const [likeError, setLikeError] = useState('')
 
-  for (const id of likedIds) {
-    const player = visiblePlayers.find((player) => player.id === id)
-    if (player) {
-      likedPlayers.push(player)
-    }
+  function errorMessage(error: unknown) {
+    if (error instanceof ApiError && error.status === 401) onExpired()
+    return error instanceof Error ? error.message : 'Не удалось получить данные.'
   }
 
-  const matches = likedPlayers.filter((player) => player.likedYou)
-
-  function toggleLike(id: string) {
-    setLikedIds((previous) => {
-      if (previous.includes(id)) {
-        return previous.filter((likedId) => likedId !== id)
-      }
-      return [id, ...previous]
+  useEffect(() => {
+    if (!profile) return
+    let active = true
+    setHistoryLoading(true)
+    setHistoryError('')
+    Promise.all([
+      apiRequest<MyReport[]>('/reports/mine', { token }),
+      apiRequest<string[]>('/blocks', { token }),
+    ]).then(([history, blocks]) => {
+      if (!active) return
+      setReports(history ?? [])
+      setBlockedIds(blocks ?? [])
+    }).catch((error) => {
+      if (active) setHistoryError(errorMessage(error))
+    }).finally(() => {
+      if (active) setHistoryLoading(false)
     })
-  }
+    return () => { active = false }
+  }, [profile, token, historyVersion])
 
-  function addReport(reason: string) {
+  useEffect(() => {
+    if (!profile) return
+    let active = true
+    setPlayersError('')
+    setLists(undefined)
+    loadPlayers(token).then((result) => {
+      if (!active) return
+      setLists(result)
+      const known = [...result.players, ...result.incoming, ...result.outgoing, ...result.partners]
+      setNames((previous) => ({ ...previous, ...Object.fromEntries(known.map((player) => [player.id, player.nickname])) }))
+    }).catch((error) => {
+      if (active) setPlayersError(errorMessage(error))
+    })
+    return () => { active = false }
+  }, [profile, token, refresh])
+
+  const listsReady = lists && !historyError && !historyLoading
+  const openReport = reports.find((report) => report.reported_profile_id === reportTarget?.id && report.status === 'open')
+  const visible = (player: Player) => !blockedIds.includes(player.id)
+  const matches = lists?.partners.filter(visible) ?? []
+  const outgoing = lists?.outgoing.filter(visible) ?? []
+  const likedIds = [...matches, ...outgoing].map((player) => player.id)
+
+  async function addReport(reason: string) {
     if (!reportTarget || openReport) return
-    const report: Report = {
-      id: reports.length + 1,
-      playerId: reportTarget.id,
-      nickname: reportTarget.nickname,
-      author: profile?.nickname || 'Демо-игрок',
-      mine: true,
-      reason,
-      createdAt: Date.now(),
-    }
-    setReports([report, ...reports])
-  }
-
-  function resolveReport(id: number, decision: Decision, reply: string, block: boolean) {
-    const target = reports.find((report) => report.id === id)
-    if (!target || target.decision) return
-    setReports(reports.map((report) =>
-      report.id === id ? { ...report, decision, reply, unread: report.mine } : report,
-    ))
-    if (block && decision === 'Нарушение подтверждено') {
-      setBlockedIds([...blockedIds, target.playerId])
+    try {
+      const report = await apiRequest<MyReport>('/reports', {
+        method: 'POST', token, body: { profile_id: reportTarget.id, reason },
+      })
+      if (!report) throw new Error('Сервер не подтвердил отправку жалобы.')
+      setReports((previous) => [report, ...previous])
+    } catch (error) {
+      throw new Error(errorMessage(error))
     }
   }
 
-  function markRead() {
-    setReports(reports.map((report) => report.unread ? { ...report, unread: false } : report))
+  async function changeBlock(id: string, block: boolean) {
+    try {
+      await apiRequest('/blocks/' + id, { token, method: block ? 'PUT' : 'DELETE' })
+      setLists(undefined)
+      setBlockedIds((previous) => block ? [id, ...previous] : previous.filter((item) => item !== id))
+      setReportTarget(null)
+      setHistoryVersion((value) => value + 1)
+      setRefresh((value) => value + 1)
+    } catch (error) {
+      throw new Error(errorMessage(error))
+    }
   }
 
-  if (import.meta.env.DEV && admin) {
-    return (
-      <AdminPage
-        reports={reports}
-        blockedIds={blockedIds}
-        onResolve={resolveReport}
-        onUnblock={(id) => setBlockedIds(blockedIds.filter((blockedId) => blockedId !== id))}
-        onLogout={onLogout}
-      />
-    )
+  async function sendLike(id: string) {
+    if (likePending || likedIds.includes(id)) return
+    setLikePending(true)
+    setLikeError('')
+    try {
+      const result = await apiRequest<{ liked: boolean }>('/matches/likes/' + id, { token, method: 'POST' })
+      if (!result?.liked) throw new Error('Сервер не подтвердил лайк.')
+      setRefresh((value) => value + 1)
+    } catch (error) {
+      setLikeError(errorMessage(error))
+    } finally {
+      setLikePending(false)
+    }
   }
 
   return (
@@ -209,21 +242,37 @@ function PlayerApp({ token, onExpired, admin, steamUrl, onLogout, pending }: Pla
         </div>
       </header>
 
-      {page === 'discovery' && (
+      {page !== 'profile' && !listsReady && (
+        <main className="wrapper">
+          {profile === null ? <p>Сначала создай анкету в разделе «Моя анкета».</p> :
+            loadError || historyError || playersError ? (
+              <>
+                <p role="alert">{loadError || historyError || playersError}</p>
+                <button className="secondary mt-3" onClick={() => {
+                  if (loadError) setRetry(retry + 1)
+                  if (historyError) setHistoryVersion(historyVersion + 1)
+                  if (playersError) setRefresh(refresh + 1)
+                }}>Повторить загрузку</button>
+              </>
+            ) : <p role="status">Загружаем игроков…</p>}
+        </main>
+      )}
+      {page !== 'profile' && likeError && <p role="alert" className="wrapper text-orange-300">{likeError}</p>}
+      {page === 'discovery' && listsReady && (
         <DiscoveryPage
-          players={visiblePlayers}
+          players={lists.players.filter(visible)}
           likedIds={likedIds}
           matches={matches}
-          onToggleLike={toggleLike}
+          onLike={sendLike}
           onReport={setReportTarget}
         />
       )}
-      {page === 'likes' && (
+      {page === 'likes' && listsReady && (
         <LikesPage
-          players={visiblePlayers}
+          incomingLikes={lists.incoming.filter(visible)}
           matches={matches}
-          likedPlayers={likedPlayers}
-          onToggleLike={toggleLike}
+          outgoingLikes={outgoing}
+          onLike={sendLike}
           onReport={setReportTarget}
           onOpenSearch={() => setPage('discovery')}
         />
@@ -245,9 +294,19 @@ function PlayerApp({ token, onExpired, admin, steamUrl, onLogout, pending }: Pla
             token={token}
             onExpired={onExpired}
             onSave={setProfile}
-            reports={myReports}
-            onRead={markRead}
-          />
+          >
+            {profile && (
+              <MyReports
+                reports={reports}
+                blockedIds={blockedIds}
+                names={names}
+                loading={historyLoading}
+                error={historyError}
+                onRefresh={() => setHistoryVersion(historyVersion + 1)}
+                onUnblock={(id) => changeBlock(id, false)}
+              />
+            )}
+          </ProfilePage>
         )
       )}
       {reportTarget && (
@@ -255,6 +314,7 @@ function PlayerApp({ token, onExpired, admin, steamUrl, onLogout, pending }: Pla
           nickname={reportTarget.nickname}
           savedReason={openReport?.reason}
           onSave={addReport}
+          onBlock={() => changeBlock(reportTarget.id, true)}
           onClose={() => setReportTarget(null)}
         />
       )}

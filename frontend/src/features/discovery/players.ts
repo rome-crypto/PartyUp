@@ -6,12 +6,13 @@ export type Player = {
   likedYou?: boolean
   steamUrl?: string
   hasMicrophone?: boolean | null
-  mmr: number
+  mmr: number | null
   positions: Position[]
   region: string
   language: string
   bio: string
-  avatarPosition: string
+  avatarUrl?: string | null
+  avatarPosition?: string
 }
 
 const demoPlayers: Player[] = [

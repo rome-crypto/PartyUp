@@ -8,11 +8,11 @@ type Props = {
   players: Player[]
   likedIds: string[]
   matches: Player[]
-  onToggleLike: (id: string) => void
+  onLike: (id: string) => void
   onReport: (player: Player) => void
 }
 
-export default function DiscoveryPage({ players, likedIds, matches, onToggleLike, onReport }: Props) {
+export default function DiscoveryPage({ players, likedIds, matches, onLike, onReport }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState('')
   const [region, setRegion] = useState('')
@@ -36,12 +36,12 @@ export default function DiscoveryPage({ players, likedIds, matches, onToggleLike
     && (!region || player.region === region)
     && (!language || player.language === language)
     && (!microphone || player.hasMicrophone === (microphone === 'yes'))
-    && (!minMmr || player.mmr >= Number(minMmr))
-    && (!maxMmr || player.mmr <= Number(maxMmr)),
+    && (!minMmr || player.mmr !== null && player.mmr >= Number(minMmr))
+    && (!maxMmr || player.mmr !== null && player.mmr <= Number(maxMmr)),
   )
 
-  if (sort === 'high') results.sort((a, b) => b.mmr - a.mmr)
-  if (sort === 'low') results.sort((a, b) => a.mmr - b.mmr)
+  if (sort === 'high') results.sort((a, b) => (b.mmr ?? -1) - (a.mmr ?? -1))
+  if (sort === 'low') results.sort((a, b) => (a.mmr ?? Infinity) - (b.mmr ?? Infinity))
 
   function resetFilters() {
     setNickname('')
@@ -163,7 +163,7 @@ export default function DiscoveryPage({ players, likedIds, matches, onToggleLike
                   player={player}
                   liked={likedIds.includes(player.id)}
                   showMatch={matches.some((match) => match.id === player.id)}
-                  onToggleLike={onToggleLike}
+                  onLike={onLike}
                   onReport={onReport}
                 />
               </li>

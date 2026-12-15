@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Heart, LogIn, Search, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Heart, LogOut, Search, UserRound } from 'lucide-react'
 import { players } from '../features/discovery/players'
 import type { Player } from '../features/discovery/players'
 import ReportDialog from '../features/reports/ReportDialog'
@@ -11,10 +11,76 @@ import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
 import ProfilePage from '../pages/ProfilePage'
 import type { Profile } from '../pages/ProfilePage'
+import { logout } from '../features/auth/auth'
+import type { Session } from '../features/auth/auth'
+import { ApiError } from '../shared/api/client'
 
 export default function App() {
-  const [page, setPage] = useState('discovery')
-  const [profile, setProfile] = useState<Partial<Profile>>({})
+  const [session, setSession] = useState<Session | null>(null)
+  const [notice, setNotice] = useState('')
+  const [steamUrl, setSteamUrl] = useState('')
+  const [admin, setAdmin] = useState(false)
+  const [pending, setPending] = useState(false)
+
+  function clearSession(message: string) {
+    setSession(null)
+    setSteamUrl('')
+    setNotice(message)
+  }
+
+  useEffect(() => {
+    if (!session || pending) return
+    const timer = window.setTimeout(() => {
+      clearSession('Сессия истекла. Войди снова.')
+    }, session.expiresAt - Date.now())
+    return () => window.clearTimeout(timer)
+  }, [session, pending])
+
+  async function signOut() {
+    if (!session || pending) return
+    setPending(true)
+    try {
+      await logout(session.token)
+      clearSession('')
+    } catch (error) {
+      const expired = error instanceof ApiError && error.status === 401
+      clearSession(expired ? 'Сессия истекла. Войди снова.' : 'Локальный выход выполнен. Сервер не подтвердил отзыв сессии.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (import.meta.env.DEV && admin) {
+    return <PlayerApp steamUrl="" admin onLogout={() => setAdmin(false)} pending={false} />
+  }
+
+  if (!session) {
+    return (
+      <AuthPage
+        notice={notice}
+        onAdminLogin={() => setAdmin(true)}
+        onLogin={(next, steam) => {
+          setSteamUrl(steam)
+          setSession(next)
+          setNotice('')
+        }}
+      />
+    )
+  }
+
+  return <PlayerApp steamUrl={steamUrl} onLogout={signOut} pending={pending} />
+}
+
+type PlayerProps = {
+  admin?: boolean
+  steamUrl: string
+  onLogout: () => void
+  pending: boolean
+}
+
+function PlayerApp({ admin, steamUrl, onLogout, pending }: PlayerProps) {
+  const [page, setPage] = useState(steamUrl ? 'profile' : 'discovery')
+  const [profile, setProfile] = useState<Partial<Profile>>({ steamUrl })
   const [likedIds, setLikedIds] = useState<string[]>([])
   const [reportTarget, setReportTarget] = useState<Player | null>(null)
   const [reports, setReports] = useState<Report[]>(import.meta.env.DEV ? demoReports : [])
@@ -71,14 +137,14 @@ export default function App() {
     setReports(reports.map((report) => report.unread ? { ...report, unread: false } : report))
   }
 
-  if (import.meta.env.DEV && page === 'admin') {
+  if (import.meta.env.DEV && admin) {
     return (
       <AdminPage
         reports={reports}
         blockedIds={blockedIds}
         onResolve={resolveReport}
         onUnblock={(id) => setBlockedIds(blockedIds.filter((blockedId) => blockedId !== id))}
-        onLogout={() => setPage('profile')}
+        onLogout={onLogout}
       />
     )
   }
@@ -103,8 +169,8 @@ export default function App() {
               <UserRound size={19} /> Моя анкета
             </button>
           </nav>
-          <button type="button" className="primary" aria-pressed={page === 'auth'} onClick={() => setPage('auth')}>
-            <LogIn size={18} /> Войти
+          <button type="button" className="primary" disabled={pending} onClick={onLogout}>
+            <LogOut size={18} /> {pending ? 'Выходим…' : 'Выйти'}
           </button>
         </div>
       </header>
@@ -130,12 +196,6 @@ export default function App() {
       )}
       {page === 'profile' && (
         <ProfilePage profile={profile} onSave={setProfile} reports={myReports} onRead={markRead} />
-      )}
-      {page === 'auth' && (
-        <AuthPage
-          onAdminLogin={() => setPage('admin')}
-          onRegister={(steamUrl) => setProfile((previous) => ({ ...previous, steamUrl }))}
-        />
       )}
       {reportTarget && (
         <ReportDialog

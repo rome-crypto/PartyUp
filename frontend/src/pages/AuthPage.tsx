@@ -1,25 +1,28 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { ApiError } from '../shared/api/client'
+import { authenticate } from '../features/auth/auth'
+import type { Session } from '../features/auth/auth'
 import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
 
 const adminEmail = 'admin@partyup.test'
 const adminPassword = 'PartyUpDemo1'
 
 type Props = {
-  onRegister: (steamUrl: string) => void
+  onLogin: (session: Session, steamUrl: string) => void
+  notice: string
   onAdminLogin: () => void
 }
 
-export default function AuthPage({ onRegister, onAdminLogin }: Props) {
+export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [steamError, setSteamError] = useState('')
-  const [checked, setChecked] = useState(false)
+  const [pending, setPending] = useState(false)
 
   function clearMessage() {
     setError('')
     setSteamError('')
-    setChecked(false)
   }
 
   function switchForm() {
@@ -27,8 +30,9 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
     clearMessage()
   }
 
-  function submitForm(event: FormEvent<HTMLFormElement>) {
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     const form = event.currentTarget
     const data = new FormData(form)
 
@@ -43,31 +47,48 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
       return
     }
 
+    const steamUrl = String(data.get('steamUrl') ?? '').trim()
     if (register) {
       if (data.get('password') !== data.get('confirmPassword')) {
         setError('Пароли не совпадают.')
         return
       }
 
-      const steamUrl = String(data.get('steamUrl') ?? '').trim()
       if (!steamProfileLink.test(steamUrl)) {
         setSteamError(steamProfileError)
         return
       }
-      onRegister(steamUrl)
     }
 
-    form.reset()
-    setError('')
-    setSteamError('')
-    setChecked(true)
+    setPending(true)
+    clearMessage()
+    try {
+      const session = await authenticate({
+        email: String(data.get('email')).trim(),
+        password: String(data.get('password')),
+      }, register)
+      onLogin(session, steamUrl)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setError('Неверная почта или пароль.')
+      } else if (error instanceof ApiError && error.status === 409) {
+        setError('Эта почта уже зарегистрирована.')
+      } else if (error instanceof ApiError && error.retryAfter) {
+        setError(`Слишком много попыток. Повтори через ${error.retryAfter} сек.`)
+      } else {
+        setError(error instanceof Error ? error.message : 'Попробуй ещё раз.')
+      }
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
     <main className="wrapper auth">
       <img src="/partyup.svg" className="mx-auto mb-4 size-12" alt="" />
       <h1>{register ? 'Регистрация' : 'Вход'}</h1>
-      <p className="mt-3 text-sm text-muted">Пока это демо. Для проверки формы используй тестовые данные.</p>
+      {register && <p className="mt-3 text-sm text-muted">Ссылка Steam заполнится в анкете после регистрации.</p>}
+      {notice && !error && <p role="status" className="mt-3 text-sm text-orange-300">{notice}</p>}
 
       {import.meta.env.DEV && !register && (
         <div className="mt-5 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm">
@@ -86,16 +107,16 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
       >
         <label className="block">
           Email
-          <input name="email" type="email" autoComplete="email" className="field" required />
+          <input disabled={pending} name="email" type="email" autoComplete="email" className="field" required />
         </label>
 
         <label className="block">
           Пароль
           <input
             name="password"
-            type="password"
+            type="password" maxLength={128} disabled={pending}
             autoComplete={register ? 'new-password' : 'current-password'}
-            minLength={register ? 8 : undefined}
+            minLength={8}
             aria-describedby={register ? 'password-hint' : undefined}
             className="field"
             required
@@ -109,7 +130,7 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
               Повтори пароль
               <input
                 name="confirmPassword"
-                type="password"
+                type="password" maxLength={128} disabled={pending}
                 autoComplete="new-password"
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? 'password-error' : undefined}
@@ -121,7 +142,7 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
               Ссылка на Steam
               <input
                 name="steamUrl"
-                type="url"
+                type="url" disabled={pending}
                 placeholder="https://steamcommunity.com/id/your_name"
                 aria-invalid={Boolean(steamError)}
                 aria-describedby={steamError ? 'steam-error' : undefined}
@@ -134,14 +155,12 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
 
         {error && <p id="password-error" role="alert" className="text-sm text-orange-300">{error}</p>}
         {steamError && <p id="steam-error" role="alert" className="break-words text-sm text-orange-300">{steamError}</p>}
-        {checked && <p role="status" className="text-sm text-emerald-300">Форма прошла проверку. Отправка станет доступна после подключения API.</p>}
-
-        <button type="submit" className="primary w-full">
-          {register ? 'Зарегистрироваться' : 'Войти'}
+        <button type="submit" disabled={pending} className="primary w-full disabled:opacity-60">
+          {pending ? 'Проверяем данные…' : register ? 'Зарегистрироваться' : 'Войти'}
         </button>
       </form>
 
-      <button type="button" onClick={switchForm} className="mt-5 text-sm font-bold text-accent hover:underline">
+      <button type="button" disabled={pending} onClick={switchForm} className="mt-5 text-sm font-bold text-accent hover:underline">
         {register ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}
       </button>
     </main>

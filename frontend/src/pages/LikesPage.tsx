@@ -3,20 +3,15 @@ import PlayerCard from '../features/discovery/PlayerCard'
 import type { Player } from '../features/discovery/players'
 
 type Props = {
-  players: Player[]
+  incomingLikes: Player[]
   matches: Player[]
-  likedPlayers: Player[]
-  onToggleLike: (id: string) => void
+  outgoingLikes: Player[]
+  onLike: (id: string) => void
   onReport: (player: Player) => void
   onOpenSearch: () => void
 }
 
-export default function LikesPage({ players, matches, likedPlayers, onToggleLike, onReport, onOpenSearch }: Props) {
-  const incomingLikes = players.filter((player) =>
-    player.likedYou && !likedPlayers.some((likedPlayer) => likedPlayer.id === player.id),
-  )
-  const outgoingLikes = likedPlayers.filter((player) => !player.likedYou)
-
+export default function LikesPage({ incomingLikes, matches, outgoingLikes, onLike, onReport, onOpenSearch }: Props) {
   const sections = [
     { title: 'Мэтчи', players: matches, liked: true, showSteam: true, empty: 'Пока нет взаимных лайков.' },
     { title: 'Лайки тебе', players: incomingLikes, liked: false, showSteam: false, empty: 'Пока нет новых лайков.' },
@@ -47,7 +42,7 @@ export default function LikesPage({ players, matches, likedPlayers, onToggleLike
                     player={player}
                     liked={section.liked}
                     steamUrl={section.showSteam ? player.steamUrl : undefined}
-                    onToggleLike={onToggleLike}
+                    onLike={onLike}
                     onReport={onReport}
                   />
                 </li>

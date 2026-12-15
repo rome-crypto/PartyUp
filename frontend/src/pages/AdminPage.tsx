@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { LogOut, ShieldCheck } from 'lucide-react'
 import { players } from '../features/discovery/players'
 import ReportDetails from '../features/reports/ReportDetails'
+import { demoReports } from '../features/reports/reports'
 import type { Decision, Report } from '../features/reports/reports'
 
 type Props = {
@@ -60,7 +61,7 @@ function ReviewForm({ report, blocked, onResolve }: {
   )
 }
 
-export default function AdminPage({ reports, blockedIds, onResolve, onUnblock, onLogout }: Props) {
+function DemoQueue({ reports, blockedIds, onResolve, onUnblock, onLogout }: Props) {
   const [tab, setTab] = useState('Открытые')
   const [notice, setNotice] = useState('')
   const open = reports.filter((report) => !report.decision)
@@ -126,5 +127,31 @@ export default function AdminPage({ reports, blockedIds, onResolve, onUnblock, o
         </ul>
       )}
     </main>
+  )
+}
+
+export default function DemoAdmin({ onLogout }: { onLogout: () => void }) {
+  const [reports, setReports] = useState<Report[]>(demoReports)
+  const [blockedIds, setBlockedIds] = useState<string[]>([])
+
+  function resolveReport(id: number, decision: Decision, reply: string, block: boolean) {
+    const target = reports.find((report) => report.id === id)
+    if (!target || target.decision) return
+    setReports(reports.map((report) =>
+      report.id === id ? { ...report, decision, reply, unread: report.mine } : report,
+    ))
+    if (block && decision === 'Нарушение подтверждено') {
+      setBlockedIds([...blockedIds, target.playerId])
+    }
+  }
+
+  return (
+    <DemoQueue
+      reports={reports}
+      blockedIds={blockedIds}
+      onResolve={resolveReport}
+      onUnblock={(id) => setBlockedIds(blockedIds.filter((blockedId) => blockedId !== id))}
+      onLogout={onLogout}
+    />
   )
 }

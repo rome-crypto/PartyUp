@@ -2,16 +2,14 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { languages, positions, regions } from '../shared/profileOptions'
 import { steamLink, steamProfileError, steamProfileLink } from '../shared/steamProfile'
-import MyReports from '../features/reports/MyReports'
-import type { Report } from '../features/reports/reports'
+import type { ReactNode } from 'react'
 import RankMedal from '../shared/ui/RankMedal'
 import { ApiError } from '../shared/api/client'
 import { profileError, requestProfile, roleCodes } from '../features/profile/profile'
 import type { Profile } from '../features/profile/profile'
 
 type Props = {
-  reports: Report[]
-  onRead: () => void
+  children: ReactNode
   profile: Profile | null
   token: string
   steamUrl: string
@@ -19,7 +17,7 @@ type Props = {
   onSave: (profile: Profile) => void
 }
 
-export default function ProfilePage({ profile, token, steamUrl, onExpired, onSave, reports, onRead }: Props) {
+export default function ProfilePage({ profile, token, steamUrl, onExpired, onSave, children }: Props) {
   const [saving, setSaving] = useState(false)
   const [failedAvatar, setFailedAvatar] = useState('')
   const [micChanged, setMicChanged] = useState(false)
@@ -134,7 +132,7 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
           )}
           <h1>Моя анкета</h1>
         </div>
-        <MyReports reports={reports} onRead={onRead} />
+        {children}
       </div>
       <p className="mt-3 text-muted">{profile ? 'Измени данные анкеты и сохрани изменения.' : 'Создай анкету и расскажи, как ты играешь в Dota 2.'}</p>
 

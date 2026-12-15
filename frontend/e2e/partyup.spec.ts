@@ -1,0 +1,187 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+function player() {
+  const name = 'Test' + crypto.randomUUID().slice(0, 12)
+  return {
+    name,
+    email: name + '@example.com',
+    password: crypto.randomUUID(),
+    steam: 'https://steamcommunity.com/id/' + name,
+  }
+}
+
+function button(page: Page, name: string) {
+  return page.getByRole('button', { name, exact: true })
+}
+
+function card(page: Page, name: string) {
+  return page.getByRole('article').filter({ hasText: name })
+}
+
+async function register(page: Page, user: ReturnType<typeof player>) {
+  await page.goto('/')
+  await button(page, 'Нет аккаунта? Зарегистрироваться').click()
+  await page.locator('[name=email]').fill(user.email)
+  await page.locator('[name=password]').fill(user.password)
+  await page.locator('[name=confirmPassword]').fill(user.password)
+  await page.locator('[name=steamUrl]').fill(user.steam)
+  await button(page, 'Зарегистрироваться').click()
+
+  await page.locator('[name=nickname]').fill(user.name)
+  await page.locator('[name=region]').selectOption('СНГ')
+  await page.locator('[name=language]').selectOption('Русский')
+  await page.locator('[name=mmr]').fill('3200')
+  await page.getByLabel('Мид', { exact: true }).check()
+  await expect(page.locator('[name=steamUrl]')).toHaveValue(user.steam)
+  await button(page, 'Создать анкету').click()
+  await expect(page.getByText('Анкета сохранена.')).toBeVisible()
+
+  await page.reload()
+  await expect(page.locator('[name=nickname]')).toHaveValue(user.name)
+  await expect(page.locator('[name=mmr]')).toHaveValue('3200')
+}
+
+async function findPlayer(page: Page, name: string) {
+  await button(page, 'Поиск').click()
+  const search = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith('/discovery') && url.searchParams.get('nickname') === name
+  })
+  await page.getByLabel('Никнейм').fill(name)
+  expect((await search).status()).toBe(200)
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(card(page, name)).toBeVisible()
+  await expect(page.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
+}
+
+async function openLikes(page: Page) {
+  await page.getByRole('button', { name: 'Лайки и мэтчи' }).click()
+  await expect(page.getByRole('region', { name: 'Мэтчи', exact: true })).toBeVisible()
+}
+
+test('Два игрока находят друг друга и управляют доступом к Steam', async ({ page, browser }) => {
+  const first = player()
+  const second = player()
+  const other = await browser.newPage({ viewport: { width: 375, height: 812 } })
+
+  await test.step('Регистрация и восстановление анкет', async () => {
+    await register(page, first)
+    await register(other, second)
+  })
+
+  await test.step('До взаимного лайка ссылки нет у обоих игроков', async () => {
+    await findPlayer(page, second.name)
+    await button(page, 'Поставить лайк — ' + second.name).click()
+    await expect(button(page, 'Лайк поставлен — ' + second.name)).toBeDisabled()
+    await openLikes(page)
+    await expect(card(page, second.name)).toBeVisible()
+    await expect(page.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
+    await openLikes(other)
+    await expect(card(other, first.name)).toBeVisible()
+    await expect(other.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
+  })
+
+  await test.step('После мэтча Steam доступен только в разделе мэтчей', async () => {
+    await button(other, 'Поставить лайк — ' + first.name).click()
+    await expect(card(other, first.name).getByRole('link')).toHaveAttribute('href', first.steam)
+    await page.reload()
+    await openLikes(page)
+    await expect(card(page, second.name).getByRole('link')).toHaveAttribute('href', second.steam)
+    await findPlayer(page, second.name)
+  })
+
+  await test.step('Жалоба остаётся после перезагрузки', async () => {
+    const reason = 'Проверка жалобы на ' + second.name
+    await card(page, second.name).getByRole('button', { name: /Пожаловаться/ }).click()
+    await page.getByPlaceholder('Опиши, что произошло').fill(reason)
+    await button(page, 'Отправить жалобу').click()
+    await button(page, 'Готово').click()
+    await page.reload()
+    await button(page, 'Мои жалобы').click()
+    await expect(page.getByRole('dialog')).toContainText(reason)
+    await button(page, 'Закрыть').click()
+  })
+
+  await test.step('Блокировка скрывает совпадение и ссылку у обоих', async () => {
+    await openLikes(page)
+    await card(page, second.name).getByRole('button', { name: /Пожаловаться/ }).click()
+    await button(page, 'Заблокировать игрока').click()
+    await expect(page.getByText('Пока нет взаимных лайков.')).toBeVisible()
+    await page.reload()
+    for (const tab of [page, other]) {
+      await openLikes(tab)
+      await expect(tab.getByText('Пока нет взаимных лайков.')).toBeVisible()
+      await expect(tab.getByRole('article')).toHaveCount(0)
+      await expect(tab.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
+    }
+  })
+
+  await other.close()
+  await checkSession(page, first)
+})
+
+async function checkSession(page: Page, user: ReturnType<typeof player>) {
+  let attempts = 0
+  const statuses: number[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/auth/login') && request.method() === 'POST') attempts++
+  })
+  page.on('response', (response) => {
+    if (response.url().endsWith('/auth/login') && response.request().method() === 'POST') {
+      statuses.push(response.status())
+    }
+  })
+
+  async function login(email: string, password: string) {
+    await page.locator('[name=email]').fill(email)
+    await page.locator('[name=password]').fill(password)
+    await button(page, 'Войти').click()
+  }
+
+  await test.step('Выход отзывает токен', async () => {
+    const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('partyup.session')!).token)
+    const logout = page.waitForResponse((response) => response.url().endsWith('/auth/logout'))
+    await button(page, 'Выйти').click()
+    const response = await logout
+    expect(response.status()).toBe(204)
+    const profile = await page.request.get(response.url().replace('/auth/logout', '/profiles/me'), {
+      headers: { Authorization: 'Bearer ' + token },
+    })
+    expect(profile.status()).toBe(401)
+    await page.reload()
+    await expect(button(page, 'Войти')).toBeVisible()
+  })
+
+  await test.step('422 и неверный пароль не вызывают повторов', async () => {
+    await login('invalid@local', user.password)
+    await expect(page.getByRole('alert')).toHaveText('Проверь заполненные поля.')
+    await login(user.email, 'wrong-password')
+    await expect(page.getByRole('alert')).toHaveText('Неверная почта или пароль.')
+    expect(statuses).toEqual([422, 401])
+  })
+
+  await test.step('После proof_required повторяем вход ровно один раз', async () => {
+    const challenge = page.waitForResponse((r) => r.url().endsWith('/auth/login') && r.status() === 403)
+    await login(user.email, user.password)
+    const response = await challenge
+    const body = await response.json()
+    expect(body.detail.code).toBe('proof_required')
+    await expect(page.locator('[name=nickname]')).toHaveValue(user.name)
+    expect(statuses).toEqual([422, 401, 403, 200])
+  })
+
+  await test.step('Истечение сессии и ограничение попыток входа', async () => {
+    // Переводим часы браузера, не меняя время на сервере.
+    await page.clock.install()
+    await page.reload()
+    await expect(page.locator('[name=nickname]')).toHaveValue(user.name)
+    await page.clock.fastForward('01:00:01')
+    await expect(page.getByText('Сессия истекла. Войди снова.')).toBeVisible()
+    await login(user.email, user.password)
+    await expect(page.getByRole('alert')).toContainText('Слишком много попыток.')
+    await page.clock.fastForward('01:01')
+    expect(attempts).toBe(5)
+    expect(statuses).toEqual([422, 401, 403, 200, 429])
+  })
+}

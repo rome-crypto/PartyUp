@@ -9,6 +9,7 @@ type Props = {
   liked: boolean
   showMatch?: boolean
   steamUrl?: string
+  likePending: boolean
   onLike: (id: string) => void
   onReport: (player: Player) => void
 }
@@ -21,7 +22,7 @@ const roles = {
   'Полная поддержка': { icon: Cross, style: 'bg-teal-400/10 text-teal-300' },
 }
 
-export default function PlayerCard({ player, liked, showMatch, steamUrl, onLike, onReport }: Props) {
+export default function PlayerCard({ player, liked, showMatch, steamUrl, likePending, onLike, onReport }: Props) {
   const [failedAvatar, setFailedAvatar] = useState('')
   const MicIcon = player.hasMicrophone == null ? CircleHelp : player.hasMicrophone ? Mic : MicOff
   let micLabel = 'Микрофон не указан'
@@ -92,7 +93,7 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, onLike,
         <button
           type="button"
           className="like max-[370px]:flex-1 disabled:cursor-default"
-          disabled={liked}
+          disabled={liked || likePending}
           onClick={() => onLike(player.id)}
           aria-pressed={liked}
           aria-label={`${liked ? 'Лайк поставлен' : 'Поставить лайк'} — ${player.nickname}`}

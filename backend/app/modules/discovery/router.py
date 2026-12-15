@@ -16,7 +16,11 @@ from app.modules.profiles.schemas import PublicProfileRead
 router = APIRouter(prefix="/discovery", tags=["Discovery"])
 
 
-@router.get("", response_model=list[PublicProfileRead])
+@router.get(
+    "",
+    response_model=list[PublicProfileRead],
+    responses={409: {"description": "Сначала создайте анкету"}},
+)
 async def search_profiles(
     nickname: str | None = Query(default=None, max_length=40),
     role: str | None = Query(default=None, max_length=32),

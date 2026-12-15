@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.core.config import settings
 from app.main import app
 
 client = TestClient(app)
@@ -19,6 +20,43 @@ def test_health() -> None:
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_profile_cors() -> None:
+    headers = {
+        "Origin": settings.frontend_url,
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "authorization,content-type",
+    }
+    path = "/api/v1/profiles/me"
+    with TestClient(app) as browser:
+        allowed = browser.options(path, headers=headers)
+        assert allowed.status_code == 200
+        assert allowed.headers["Access-Control-Allow-Origin"] == settings.frontend_url
+        assert "PUT" in allowed.headers["Access-Control-Allow-Methods"]
+        assert allowed.headers["Access-Control-Allow-Headers"] == "authorization,content-type"
+
+        denied = browser.options(path, headers={**headers, "Origin": "https://other.invalid"})
+        assert denied.status_code == 400
+        assert "Access-Control-Allow-Origin" not in denied.headers
+
+        error = browser.get(path, headers={"Origin": settings.frontend_url})
+        assert error.status_code == 401
+        assert error.headers["Access-Control-Allow-Origin"] == settings.frontend_url
+
+
+def test_openapi_login_and_limits() -> None:
+    schema = app.openapi()
+    paths = schema["paths"]
+    login = paths["/api/v1/auth/login"]["post"]["responses"]
+    assert "429" not in paths["/api/v1/health"]["get"]["responses"]
+    assert login["429"]["headers"]["Retry-After"]["schema"]["type"] == "integer"
+    assert "413" in login
+    proof = login["403"]["content"]["application/json"]["schema"]
+    assert proof["$ref"] == "#/components/schemas/ProofRequired"
+    assert schema["components"]["schemas"]["ProofChallenge"]["properties"]["code"]["const"] == (
+        "proof_required"
+    )
 
 
 def test_engine_pool_is_disposed_on_shutdown(monkeypatch) -> None:

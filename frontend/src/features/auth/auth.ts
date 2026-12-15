@@ -48,3 +48,14 @@ export type Session = { token: string; expiresAt: number }
 export async function logout(token: string) {
   await apiRequest('/auth/logout', { method: 'POST', token })
 }
+
+export function restoreSession(): Session | null {
+  try {
+    const session = JSON.parse(sessionStorage.getItem('partyup.session') || 'null')
+    if (typeof session?.token === 'string' && session.token && Number.isFinite(session.expiresAt)
+      && session.expiresAt > Date.now()) return session
+  } catch {
+    return null
+  }
+  return null
+}

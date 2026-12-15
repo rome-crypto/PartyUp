@@ -10,17 +10,27 @@ import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
 import ProfilePage from '../pages/ProfilePage'
-import type { Profile } from '../pages/ProfilePage'
-import { logout } from '../features/auth/auth'
+import { profileError, requestProfile } from '../features/profile/profile'
+import type { Profile } from '../features/profile/profile'
+import { logout, restoreSession } from '../features/auth/auth'
 import type { Session } from '../features/auth/auth'
 import { ApiError } from '../shared/api/client'
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null)
+  const [session, setSession] = useState<Session | null>(restoreSession)
   const [notice, setNotice] = useState('')
   const [steamUrl, setSteamUrl] = useState('')
   const [admin, setAdmin] = useState(false)
   const [pending, setPending] = useState(false)
+
+  useEffect(() => {
+    try {
+      if (session) sessionStorage.setItem('partyup.session', JSON.stringify(session))
+      else sessionStorage.removeItem('partyup.session')
+    } catch {
+      // Если браузер запретил хранилище, вход действует до обновления страницы.
+    }
+  }, [session])
 
   function clearSession(message: string) {
     setSession(null)
@@ -50,8 +60,12 @@ export default function App() {
     }
   }
 
+  function expire() {
+    clearSession('Сессия истекла. Войди снова.')
+  }
+
   if (import.meta.env.DEV && admin) {
-    return <PlayerApp steamUrl="" admin onLogout={() => setAdmin(false)} pending={false} />
+    return <PlayerApp token="" onExpired={expire} steamUrl="" admin onLogout={() => setAdmin(false)} pending={false} />
   }
 
   if (!session) {
@@ -68,19 +82,39 @@ export default function App() {
     )
   }
 
-  return <PlayerApp steamUrl={steamUrl} onLogout={signOut} pending={pending} />
+  return <PlayerApp token={session.token} onExpired={expire} steamUrl={steamUrl} onLogout={signOut} pending={pending} />
 }
 
 type PlayerProps = {
+  token: string
+  onExpired: () => void
   admin?: boolean
   steamUrl: string
   onLogout: () => void
   pending: boolean
 }
 
-function PlayerApp({ admin, steamUrl, onLogout, pending }: PlayerProps) {
-  const [page, setPage] = useState(steamUrl ? 'profile' : 'discovery')
-  const [profile, setProfile] = useState<Partial<Profile>>({ steamUrl })
+function PlayerApp({ token, onExpired, admin, steamUrl, onLogout, pending }: PlayerProps) {
+  const [page, setPage] = useState('profile')
+  const [profile, setProfile] = useState<Profile | null>()
+  const [loadError, setLoadError] = useState('')
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    if (!token) return
+    let active = true
+    setLoadError('')
+    requestProfile(token, 'GET').then((result) => {
+      if (active) setProfile(result)
+    }).catch((error) => {
+      if (!active) return
+      if (error instanceof ApiError && error.status === 401) onExpired()
+      else if (error instanceof ApiError && error.status === 404) setProfile(null)
+      else setLoadError(profileError(error))
+    })
+    return () => { active = false }
+  }, [token, retry])
+
   const [likedIds, setLikedIds] = useState<string[]>([])
   const [reportTarget, setReportTarget] = useState<Player | null>(null)
   const [reports, setReports] = useState<Report[]>(import.meta.env.DEV ? demoReports : [])
@@ -114,7 +148,7 @@ function PlayerApp({ admin, steamUrl, onLogout, pending }: PlayerProps) {
       id: reports.length + 1,
       playerId: reportTarget.id,
       nickname: reportTarget.nickname,
-      author: profile.nickname || 'Демо-игрок',
+      author: profile?.nickname || 'Демо-игрок',
       mine: true,
       reason,
       createdAt: Date.now(),
@@ -195,7 +229,26 @@ function PlayerApp({ admin, steamUrl, onLogout, pending }: PlayerProps) {
         />
       )}
       {page === 'profile' && (
-        <ProfilePage profile={profile} onSave={setProfile} reports={myReports} onRead={markRead} />
+        profile === undefined ? (
+          <main className="wrapper profile">
+            {loadError ? (
+              <>
+                <p role="alert">{loadError}</p>
+                <button className="primary mt-4" onClick={() => setRetry(retry + 1)}>Повторить загрузку</button>
+              </>
+            ) : <p role="status">Загружаем анкету…</p>}
+          </main>
+        ) : (
+          <ProfilePage
+            profile={profile}
+            steamUrl={steamUrl}
+            token={token}
+            onExpired={onExpired}
+            onSave={setProfile}
+            reports={myReports}
+            onRead={markRead}
+          />
+        )
       )}
       {reportTarget && (
         <ReportDialog

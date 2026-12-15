@@ -32,7 +32,7 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
     const form = event.currentTarget
     const data = new FormData(form)
 
-    if (String(data.get('email')).trim().toLowerCase() === adminEmail) {
+    if (import.meta.env.DEV && String(data.get('email')).trim().toLowerCase() === adminEmail) {
       if (register) {
         setError('Этот адрес занят тестовым администратором.')
       } else if (data.get('password') === adminPassword) {
@@ -69,7 +69,7 @@ export default function AuthPage({ onRegister, onAdminLogin }: Props) {
       <h1>{register ? 'Регистрация' : 'Вход'}</h1>
       <p className="mt-3 text-sm text-muted">Пока это демо. Для проверки формы используй тестовые данные.</p>
 
-      {!register && (
+      {import.meta.env.DEV && !register && (
         <div className="mt-5 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm">
           <p className="font-bold text-accent">Демо-вход администратора</p>
           <p className="mt-1 flex flex-wrap justify-center gap-x-4">

@@ -17,7 +17,7 @@ export default function App() {
   const [profile, setProfile] = useState<Partial<Profile>>({})
   const [likedIds, setLikedIds] = useState<string[]>([])
   const [reportTarget, setReportTarget] = useState<Player | null>(null)
-  const [reports, setReports] = useState<Report[]>(demoReports)
+  const [reports, setReports] = useState<Report[]>(import.meta.env.DEV ? demoReports : [])
   const [blockedIds, setBlockedIds] = useState<string[]>([])
   const visiblePlayers = players.filter((player) => !blockedIds.includes(player.id))
   const myReports = reports.filter((report) => report.mine)
@@ -71,7 +71,7 @@ export default function App() {
     setReports(reports.map((report) => report.unread ? { ...report, unread: false } : report))
   }
 
-  if (page === 'admin') {
+  if (import.meta.env.DEV && page === 'admin') {
     return (
       <AdminPage
         reports={reports}

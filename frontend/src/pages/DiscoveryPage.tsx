@@ -1,11 +1,18 @@
-import { ArrowDownUp, ChevronDown, Globe2, Languages, Mic, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDownUp, ChevronDown, Globe2, Languages, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { initialSearch, loadDiscovery } from '../features/discovery/loadPlayers'
+import { roleCodes } from '../features/profile/profile'
+import { ApiError } from '../shared/api/client'
 import PlayerCard from '../features/discovery/PlayerCard'
 import type { Player } from '../features/discovery/players'
 import { languages, positions, regions } from '../shared/profileOptions'
 
 type Props = {
-  players: Player[]
+  token: string
+  search: typeof initialSearch
+  onSearch: (search: typeof initialSearch) => void
+  onExpired: () => void
+  micRequired: boolean
   likedIds: string[]
   matches: Player[]
   likePending: boolean
@@ -13,16 +20,15 @@ type Props = {
   onReport: (player: Player) => void
 }
 
-export default function DiscoveryPage({ players, likedIds, matches, likePending, onLike, onReport }: Props) {
-  const [nickname, setNickname] = useState('')
-  const [position, setPosition] = useState('')
-  const [region, setRegion] = useState('')
-  const [language, setLanguage] = useState('')
-  const [minMmr, setMinMmr] = useState('')
-  const [maxMmr, setMaxMmr] = useState('')
-  const [microphone, setMicrophone] = useState('')
-  const [sort, setSort] = useState('')
-  const search = nickname.trim().toLowerCase()
+export default function DiscoveryPage({
+  token, search, onSearch, onExpired, micRequired, likedIds, matches, likePending, onLike, onReport,
+}: Props) {
+  const { nickname, role, region, language, minMmr, maxMmr, sort, page } = search
+  const [results, setResults] = useState<Player[]>([])
+  const [hasNext, setHasNext] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
 
   let mmrError = ''
   if (!/^\d*$/.test(minMmr) || !/^\d*$/.test(maxMmr)) {
@@ -31,27 +37,45 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
     mmrError = 'Минимальный MMR не может быть больше максимального.'
   }
 
-  const results = players.filter((player) =>
-    player.nickname.toLowerCase().includes(search)
-    && (!position || player.positions.some((role) => role === position))
-    && (!region || player.region === region)
-    && (!language || player.language === language)
-    && (!microphone || player.hasMicrophone === (microphone === 'yes'))
-    && (!minMmr || player.mmr !== null && player.mmr >= Number(minMmr))
-    && (!maxMmr || player.mmr !== null && player.mmr <= Number(maxMmr)),
-  )
+  useEffect(() => {
+    if (mmrError) return
+    let active = true
+    setLoading(true)
+    setError('')
 
-  if (sort === 'high') results.sort((a, b) => (b.mmr ?? -1) - (a.mmr ?? -1))
-  if (sort === 'low') results.sort((a, b) => (a.mmr ?? Infinity) - (b.mmr ?? Infinity))
+    // Ждём паузу во вводе и игнорируем ответы для старых фильтров.
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await loadDiscovery(token, search)
+        if (!active) return
+        setResults(result.players)
+        setHasNext(result.hasNext)
+      } catch (error) {
+        if (!active) return
+        if (error instanceof ApiError && error.status === 401) onExpired()
+        else setError(error instanceof Error ? error.message : 'Не удалось загрузить игроков.')
+      } finally {
+        if (active) setLoading(false)
+      }
+    }, 300)
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [token, search, mmrError, retry, onExpired])
+
+  function changeFilter(field: keyof Omit<typeof initialSearch, 'page'>, value: string) {
+    onSearch({ ...search, [field]: value, page: 1 })
+  }
 
   function resetFilters() {
-    setNickname('')
-    setPosition('')
-    setRegion('')
-    setLanguage('')
-    setMicrophone('')
-    setMinMmr('')
-    setMaxMmr('')
+    onSearch(initialSearch)
+  }
+
+  function changePage(next: number) {
+    onSearch({ ...search, page: next })
+    document.getElementById('results-heading')?.scrollIntoView()
   }
 
   return (
@@ -70,10 +94,11 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
           <Search />
           <input
             type="search"
+            maxLength={40}
             aria-label="Никнейм"
             placeholder="Никнейм"
             value={nickname}
-            onChange={(event) => setNickname(event.target.value)}
+            onChange={(event) => changeFilter('nickname', event.target.value)}
           />
         </label>
         <div className="control mmr-filter" role="group" aria-label="Диапазон MMR">
@@ -85,7 +110,7 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
             aria-describedby={mmrError ? 'mmr-error' : undefined}
             placeholder="От"
             value={minMmr}
-            onChange={(event) => setMinMmr(event.target.value)}
+            onChange={(event) => changeFilter('minMmr', event.target.value)}
           />
           <span aria-hidden="true">–</span>
           <input
@@ -95,20 +120,20 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
             aria-describedby={mmrError ? 'mmr-error' : undefined}
             placeholder="До"
             value={maxMmr}
-            onChange={(event) => setMaxMmr(event.target.value)}
+            onChange={(event) => changeFilter('maxMmr', event.target.value)}
           />
         </div>
         <label className="control">
           <Swords />
-          <select aria-label="Позиция" value={position} onChange={(event) => setPosition(event.target.value)}>
+          <select aria-label="Позиция" value={role} onChange={(event) => changeFilter('role', event.target.value)}>
             <option value="">Позиция</option>
-            {positions.map((option) => <option key={option}>{option}</option>)}
+            {positions.map((option) => <option key={option} value={roleCodes[option]}>{option}</option>)}
           </select>
           <ChevronDown />
         </label>
         <label className="control">
           <Globe2 />
-          <select aria-label="Регион" value={region} onChange={(event) => setRegion(event.target.value)}>
+          <select aria-label="Регион" value={region} onChange={(event) => changeFilter('region', event.target.value)}>
             <option value="">Регион</option>
             {regions.map((option) => <option key={option}>{option}</option>)}
           </select>
@@ -116,38 +141,33 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
         </label>
         <label className="control">
           <Languages />
-          <select aria-label="Язык общения" value={language} onChange={(event) => setLanguage(event.target.value)}>
+          <select aria-label="Язык общения" value={language} onChange={(event) => changeFilter('language', event.target.value)}>
             <option value="">Язык</option>
             {languages.map((option) => <option key={option}>{option}</option>)}
           </select>
           <ChevronDown />
         </label>
-        <label className="control">
-          <Mic />
-          <select aria-label="Микрофон" value={microphone} onChange={(event) => setMicrophone(event.target.value)}>
-            <option value="">Микрофон · Все</option>
-            <option value="yes">С микрофоном</option>
-            <option value="no">Без микрофона</option>
-          </select>
-          <ChevronDown />
-        </label>
-        <button type="button" className="control justify-center max-lg:col-span-2" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
+        <button type="button" className="control justify-center" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
           <RotateCcw />
           <span className="lg:hidden">Сбросить</span>
         </button>
       </fieldset>
 
+      <p className="mb-4 text-sm text-muted">
+        Для пустых полей используются предпочтения из «Моей анкеты».
+        {micRequired && <strong className="text-accent"> Только с микрофоном.</strong>}
+      </p>
       {mmrError && (
         <p id="mmr-error" role="alert" className="text-sm text-orange-300">{mmrError}</p>
       )}
       <section hidden={Boolean(mmrError)} aria-labelledby="results-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 id="results-heading">
-            Анкеты игроков <span className="count" role="status">{results.length}</span>
+            Анкеты игроков
           </h2>
           <label className="sort">
             <ArrowDownUp size={16} />
-            <select aria-label="Сортировка" value={sort} onChange={(event) => setSort(event.target.value)}>
+            <select aria-label="Сортировка" value={sort} onChange={(event) => changeFilter('sort', event.target.value)}>
               <option value="">По умолчанию</option>
               <option value="high">Сначала выше MMR</option>
               <option value="low">Сначала ниже MMR</option>
@@ -156,7 +176,14 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
           </label>
         </div>
 
-        {results.length > 0 ? (
+        {loading ? (
+          <p role="status" className="panel text-muted">Ищем игроков…</p>
+        ) : error ? (
+          <div className="panel space-y-3">
+            <p role="alert" className="text-orange-300">{error}</p>
+            <button type="button" className="secondary" onClick={() => setRetry(retry + 1)}>Повторить поиск</button>
+          </div>
+        ) : results.length > 0 ? (
           <ul className="players">
             {results.map((player) => (
               <li key={player.id}>
@@ -174,9 +201,16 @@ export default function DiscoveryPage({ players, likedIds, matches, likePending,
         ) : (
           <div className="panel flex flex-col items-center gap-4 py-10 text-center">
             <SearchX size={32} className="text-muted" />
-            <p>По этим фильтрам никого не нашли.</p>
+            <p>{page > 1 ? 'На этой странице больше нет анкет.' : 'По этим фильтрам никого не нашли.'}</p>
             <button type="button" onClick={resetFilters} className="primary">Сбросить фильтры</button>
           </div>
+        )}
+        {!loading && !error && (page > 1 || hasNext) && (
+          <nav aria-label="Страницы поиска" className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button className="secondary disabled:opacity-50" disabled={page === 1} onClick={() => changePage(page - 1)}>Назад</button>
+            <span className="text-sm" aria-current="page">Страница {page}</span>
+            <button className="secondary disabled:opacity-50" disabled={!hasNext} onClick={() => changePage(page + 1)}>Далее</button>
+          </nav>
         )}
       </section>
     </main>

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Heart, LogOut, Search, UserRound } from 'lucide-react'
-import { loadPlayers } from '../features/discovery/loadPlayers'
+import { initialSearch, loadConnections } from '../features/discovery/loadPlayers'
 import MyReports from '../features/reports/MyReports'
 import type { MyReport } from '../features/reports/reports'
 import type { Player } from '../features/discovery/players'
@@ -118,8 +118,8 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
   const [reports, setReports] = useState<MyReport[]>([])
   const [blockedIds, setBlockedIds] = useState<string[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
-  const [lists, setLists] = useState<Awaited<ReturnType<typeof loadPlayers>>>()
-  const cachedPlayers = useRef<Player[] | undefined>(undefined)
+  const [lists, setLists] = useState<Awaited<ReturnType<typeof loadConnections>>>()
+  const [search, setSearch] = useState(initialSearch)
   const [refresh, setRefresh] = useState(0)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [historyLoading, setHistoryLoading] = useState(true)
@@ -158,12 +158,10 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
     let active = true
     setPlayersError('')
     setLists(undefined)
-    const players = cachedPlayers.current
-    cachedPlayers.current = undefined
-    loadPlayers(token, players).then((result) => {
+    loadConnections(token).then((result) => {
       if (!active) return
       setLists(result)
-      const known = [...result.players, ...result.incoming, ...result.outgoing, ...result.partners]
+      const known = [...result.incoming, ...result.outgoing, ...result.partners]
       setNames((previous) => ({ ...previous, ...Object.fromEntries(known.map((player) => [player.id, player.nickname])) }))
     }).catch((error) => {
       if (active) setPlayersError(errorMessage(error))
@@ -218,8 +216,6 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
     try {
       const result = await apiRequest<{ liked: boolean }>('/matches/likes/' + id, { token, method: 'POST' })
       if (!result?.liked) throw new Error('Сервер не подтвердил лайк.')
-      // После отправки лайка достаточно обновить лайки и мэтчи.
-      cachedPlayers.current = lists?.players
       setLists(undefined)
       setRefresh((value) => value + 1)
     } catch (error) {
@@ -273,12 +269,19 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
       {page !== 'profile' && likeError && <p role="alert" className="wrapper text-orange-300">{likeError}</p>}
       {page === 'discovery' && listsReady && (
         <DiscoveryPage
-          players={lists.players.filter(visible)}
+          token={token}
+          search={search}
+          onSearch={setSearch}
+          onExpired={onExpired}
+          micRequired={profile?.preferences?.mic_required ?? false}
           likedIds={likedIds}
           matches={matches}
           likePending={likePending}
           onLike={sendLike}
-          onReport={setReportTarget}
+          onReport={(player) => {
+            setNames((previous) => ({ ...previous, [player.id]: player.nickname }))
+            setReportTarget(player)
+          }}
         />
       )}
       {page === 'likes' && listsReady && (
@@ -308,7 +311,10 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
             steamUrl={steamUrl}
             token={token}
             onExpired={onExpired}
-            onSave={setProfile}
+            onSave={(saved) => {
+              setProfile(saved)
+              setSearch(initialSearch)
+            }}
           >
             {profile && (
               <MyReports

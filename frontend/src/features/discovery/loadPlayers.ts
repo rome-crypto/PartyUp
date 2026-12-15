@@ -42,37 +42,47 @@ async function loadLikes(token: string) {
   return { incoming, outgoing }
 }
 
-export async function loadPlayers(token: string, cachedPlayers?: Player[]) {
-  const [players, likes, matches] = await Promise.all([
-    cachedPlayers ?? loadDiscovery(token),
+export async function loadConnections(token: string) {
+  const [likes, matches] = await Promise.all([
     loadLikes(token),
     apiRequest<Match[]>('/matches', { token }),
   ])
   if (!matches) throw new Error('Не удалось загрузить мэтчи.')
 
-  // Партнёр может выключить поиск или не попасть под текущие фильтры.
+  // Мэтч остаётся доступен, даже если партнёр выключил поиск.
   const partners: Player[] = []
   for (const match of matches) {
-    const id = match.partner_profile_id
-    let player = players.find((item) => item.id === id)
-    if (!player) {
-      try {
-        const profile = await apiRequest<PublicProfile>('/profiles/' + id, { token })
-        if (!profile) continue
-        player = toPlayer(profile)
-      } catch (error) {
-        // Между запросами партнёр мог заблокировать игрока или удалить анкету.
-        if (error instanceof ApiError && error.status === 404) continue
-        throw error
-      }
+    try {
+      const profile = await apiRequest<PublicProfile>('/profiles/' + match.partner_profile_id, { token })
+      if (profile) partners.push({ ...toPlayer(profile), steamUrl: steamLink(match.partner_steam_id) })
+    } catch (error) {
+      // Между запросами партнёр мог заблокировать игрока или удалить анкету.
+      if (error instanceof ApiError && error.status === 404) continue
+      throw error
     }
-    partners.push({ ...player, steamUrl: steamLink(match.partner_steam_id) })
   }
-  return { players, ...likes, partners }
+  return { ...likes, partners }
 }
 
-async function loadDiscovery(token: string) {
-  const profiles = await apiRequest<PublicProfile[]>('/discovery?limit=100', { token })
+export const pageSize = 12
+export const initialSearch = {
+  nickname: '', role: '', region: '', language: '', minMmr: '', maxMmr: '', sort: '', page: 1,
+}
+
+export async function loadDiscovery(token: string, search: typeof initialSearch) {
+  const params = new URLSearchParams()
+  if (search.nickname.trim()) params.set('nickname', search.nickname.trim())
+  if (search.role) params.set('role', search.role)
+  if (search.region) params.set('region', search.region)
+  if (search.language) params.set('language', search.language)
+  if (search.minMmr) params.set('mmr_min', search.minMmr)
+  if (search.maxMmr) params.set('mmr_max', search.maxMmr)
+  params.set('sort', search.sort === 'low' ? 'mmr_asc' : search.sort === 'high' ? 'mmr_desc' : 'recent')
+  // API не возвращает общее число анкет. Лишняя запись показывает, есть ли следующая страница.
+  params.set('limit', String(pageSize + 1))
+  params.set('offset', String((search.page - 1) * pageSize))
+
+  const profiles = await apiRequest<PublicProfile[]>('/discovery?' + params, { token })
   if (!profiles) throw new Error('Не удалось загрузить игроков.')
-  return profiles.map(toPlayer)
+  return { players: profiles.slice(0, pageSize).map(toPlayer), hasNext: profiles.length > pageSize }
 }

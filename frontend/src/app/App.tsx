@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Heart, LogOut, Search, UserRound } from 'lucide-react'
 import { loadPlayers } from '../features/discovery/loadPlayers'
 import MyReports from '../features/reports/MyReports'
@@ -119,6 +119,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
   const [blockedIds, setBlockedIds] = useState<string[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
   const [lists, setLists] = useState<Awaited<ReturnType<typeof loadPlayers>>>()
+  const cachedPlayers = useRef<Player[] | undefined>(undefined)
   const [refresh, setRefresh] = useState(0)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [historyLoading, setHistoryLoading] = useState(true)
@@ -157,7 +158,9 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
     let active = true
     setPlayersError('')
     setLists(undefined)
-    loadPlayers(token).then((result) => {
+    const players = cachedPlayers.current
+    cachedPlayers.current = undefined
+    loadPlayers(token, players).then((result) => {
       if (!active) return
       setLists(result)
       const known = [...result.players, ...result.incoming, ...result.outgoing, ...result.partners]
@@ -201,6 +204,13 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
     }
   }
 
+  function openLikes() {
+    setLikeError('')
+    setLists(undefined)
+    setRefresh((value) => value + 1)
+    setPage('likes')
+  }
+
   async function sendLike(id: string) {
     if (likePending || likedIds.includes(id)) return
     setLikePending(true)
@@ -208,6 +218,9 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
     try {
       const result = await apiRequest<{ liked: boolean }>('/matches/likes/' + id, { token, method: 'POST' })
       if (!result?.liked) throw new Error('Сервер не подтвердил лайк.')
+      // После отправки лайка достаточно обновить лайки и мэтчи.
+      cachedPlayers.current = lists?.players
+      setLists(undefined)
       setRefresh((value) => value + 1)
     } catch (error) {
       setLikeError(errorMessage(error))
@@ -228,7 +241,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
             <button type="button" aria-pressed={page === 'discovery'} onClick={() => setPage('discovery')}>
               <Search size={19} /> Поиск
             </button>
-            <button type="button" aria-pressed={page === 'likes'} onClick={() => setPage('likes')}>
+            <button type="button" aria-pressed={page === 'likes'} onClick={openLikes}>
               <Heart size={19} /> Лайки и мэтчи
               {matches.length > 0 && <span className="count">{matches.length}</span>}
             </button>
@@ -263,6 +276,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
           players={lists.players.filter(visible)}
           likedIds={likedIds}
           matches={matches}
+          likePending={likePending}
           onLike={sendLike}
           onReport={setReportTarget}
         />
@@ -272,6 +286,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
           incomingLikes={lists.incoming.filter(visible)}
           matches={matches}
           outgoingLikes={outgoing}
+          likePending={likePending}
           onLike={sendLike}
           onReport={setReportTarget}
           onOpenSearch={() => setPage('discovery')}

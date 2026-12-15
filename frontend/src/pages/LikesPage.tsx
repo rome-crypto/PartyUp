@@ -6,12 +6,13 @@ type Props = {
   incomingLikes: Player[]
   matches: Player[]
   outgoingLikes: Player[]
+  likePending: boolean
   onLike: (id: string) => void
   onReport: (player: Player) => void
   onOpenSearch: () => void
 }
 
-export default function LikesPage({ incomingLikes, matches, outgoingLikes, onLike, onReport, onOpenSearch }: Props) {
+export default function LikesPage({ incomingLikes, matches, outgoingLikes, likePending, onLike, onReport, onOpenSearch }: Props) {
   const sections = [
     { title: 'Мэтчи', players: matches, liked: true, showSteam: true, empty: 'Пока нет взаимных лайков.' },
     { title: 'Лайки тебе', players: incomingLikes, liked: false, showSteam: false, empty: 'Пока нет новых лайков.' },
@@ -41,7 +42,9 @@ export default function LikesPage({ incomingLikes, matches, outgoingLikes, onLik
                   <PlayerCard
                     player={player}
                     liked={section.liked}
+                    showMatch={section.showSteam}
                     steamUrl={section.showSteam ? player.steamUrl : undefined}
+                    likePending={likePending}
                     onLike={onLike}
                     onReport={onReport}
                   />

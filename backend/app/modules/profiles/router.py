@@ -52,7 +52,7 @@ async def _commit_profile(
         raise HTTPException(status_code=409, detail="Profile conflicts with existing data") from exc
 
 
-@router.get("/me", response_model=ProfileRead)
+@router.get("/me", response_model=ProfileRead, responses={404: {"description": "Анкеты нет"}})
 async def get_my_profile(
     user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)
 ) -> PlayerProfile:
@@ -62,7 +62,13 @@ async def get_my_profile(
     return profile
 
 
-@router.post("/me", response_model=ProfileRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/me",
+    response_model=ProfileRead,
+    status_code=status.HTTP_201_CREATED,
+    description="Для создания анкеты обязателен nickname. Передавайте коды ролей в role_codes.",
+    responses={409: {"description": "Анкета уже существует или Steam ID занят"}},
+)
 async def create_my_profile(
     data: ProfileUpdate,
     user: User = Depends(get_current_user),

@@ -16,7 +16,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import get_db
-from app.modules.abuse.challenge import Proof, require_proof
+from app.modules.abuse.challenge import Proof, ProofRequired, require_proof
 from app.modules.abuse.services import check_window, enforce_rate_limit, lock_counter
 from app.modules.accounts.models import TokenSession, User
 from app.modules.auth.dependencies import get_current_user
@@ -40,7 +40,12 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={409: {"description": "Email уже зарегистрирован"}},
+)
 async def register(
     payload: Credentials,
     request: Request,
@@ -80,7 +85,18 @@ async def register(
 _dummy_hash = hash_password("invalid-account-placeholder")
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    responses={
+        401: {"description": "Неверный email или пароль"},
+        403: {
+            "model": ProofRequired,
+            "description": "Повторите вход с proof: SHA-256 от challenge:nonce в UTF-8 "
+            "должен начинаться с bits нулевых битов.",
+        },
+    },
+)
 async def login(
     payload: LoginCredentials,
     request: Request,

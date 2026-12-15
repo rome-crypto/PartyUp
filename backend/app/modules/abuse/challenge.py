@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import logging
 from datetime import datetime
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -16,6 +17,17 @@ class Proof(BaseModel):
     expires: int = Field(ge=0, le=2**53)
     challenge: str = Field(pattern=r"^[a-f0-9]{64}$")
     nonce: int = Field(ge=0, le=2**53)
+
+
+class ProofChallenge(BaseModel):
+    code: Literal["proof_required"] = "proof_required"
+    challenge: str
+    expires: int = Field(description="Unix-время истечения задачи в секундах")
+    bits: int = Field(description="Число нулевых старших битов SHA-256", ge=16, le=22)
+
+
+class ProofRequired(BaseModel):
+    detail: ProofChallenge
 
 
 def require_proof(
@@ -40,11 +52,6 @@ def require_proof(
     expires = timestamp + LIFETIME
     raise HTTPException(
         status_code=403,
-        detail={
-            "code": "proof_required",
-            "challenge": sign(expires),
-            "expires": expires,
-            "bits": bits,
-        },
+        detail=ProofChallenge(challenge=sign(expires), expires=expires, bits=bits).model_dump(),
         headers={"Cache-Control": "no-store"},
     )

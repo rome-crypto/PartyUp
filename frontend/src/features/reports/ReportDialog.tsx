@@ -49,10 +49,10 @@ export default function ReportDialog({ nickname, savedReason, onSave, onClose }:
       {savedReason ? (
         <div className="mt-4 space-y-4 text-sm">
           <p role="status" className="flex items-center gap-2 font-bold text-accent">
-            <CheckCircle size={18} /> Жалоба на рассмотрении
+            <CheckCircle size={18} /> {import.meta.env.DEV ? 'Жалоба на рассмотрении' : 'Жалоба сохранена локально'}
           </p>
           <p className="max-h-40 overflow-auto rounded-lg bg-black/20 p-3 whitespace-pre-wrap wrap-anywhere">{savedReason}</p>
-          <p className="text-muted">Ответ появится в разделе «Мои жалобы» в твоей анкете. После обновления страницы жалоба исчезнет.</p>
+          <p className="text-muted">Просмотреть жалобу можно в разделе «Мои жалобы» в твоей анкете. После обновления страницы жалоба исчезнет.</p>
           <button type="button" className="primary w-full" onClick={() => dialog.current?.close()}>Готово</button>
         </div>
       ) : (
@@ -78,7 +78,7 @@ export default function ReportDialog({ nickname, savedReason, onSave, onClose }:
             <span>{reason.length} / 1000</span>
           </div>
           {error && <p id="report-error" role="alert" className="mt-2 text-orange-300">{error}</p>}
-          <p className="my-5 font-medium text-muted">В демо жалоба доступна тестовому администратору до обновления страницы.</p>
+          <p className="my-5 font-medium text-muted">Жалоба сохранится в этом браузере до обновления страницы.</p>
           <div className="flex justify-end gap-3 max-[370px]:flex-col">
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>Отмена</button>
             <button type="submit" className="primary">Отправить жалобу</button>

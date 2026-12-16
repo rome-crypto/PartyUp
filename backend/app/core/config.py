@@ -11,7 +11,6 @@ class RateLimits(BaseModel):
     profile: PositiveInt = 10
     blocks: PositiveInt = 30
     likes: PositiveInt = 60
-    messages: PositiveInt = 60
     reports: PositiveInt = 5
     registration: PositiveInt = 5
     login: PositiveInt = 10

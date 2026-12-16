@@ -2,7 +2,7 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from threading import Barrier
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import asyncpg
 from fastapi.testclient import TestClient
@@ -335,32 +335,6 @@ def test_core_user_journey() -> None:
             "/api/v1/profiles/me", headers=headers_b, json={"is_searching": True}
         )
         assert online_profile.status_code == 200
-        assert (
-            client.get(f"/api/v1/matches/{match_id}/messages", headers=headers_c).status_code == 404
-        )
-
-        sent = client.post(
-            f"/api/v1/matches/{match_id}/messages",
-            headers=headers_a,
-            json={"body": "Hi, want to play?"},
-        )
-        assert sent.status_code == 201, sent.text
-        for index in range(59):
-            repeated_message = client.post(
-                f"/api/v1/matches/{match_id}/messages",
-                headers=headers_a,
-                json={"body": f"Message {index}"},
-            )
-            assert repeated_message.status_code == 201, repeated_message.text
-        rate_limited_message = client.post(
-            f"/api/v1/matches/{match_id}/messages",
-            headers=headers_a,
-            json={"body": "This message exceeds the limit"},
-        )
-        assert rate_limited_message.status_code == 429
-        history = client.get(f"/api/v1/matches/{match_id}/messages?limit=60", headers=headers_b)
-        assert history.status_code == 200
-        assert any(message["body"] == "Hi, want to play?" for message in history.json())
 
         for index in range(5):
             report = client.post(
@@ -379,9 +353,6 @@ def test_core_user_journey() -> None:
 
         blocked = client.put(f"/api/v1/blocks/{profile_b_id}", headers=headers_a)
         assert blocked.status_code == 204
-        assert (
-            client.get(f"/api/v1/matches/{match_id}/messages", headers=headers_b).status_code == 403
-        )
         assert client.get("/api/v1/matches", headers=headers_a).json() == []
         remaining_profiles = client.get("/api/v1/discovery", headers=headers_a).json()
         assert all(profile["id"] != profile_b_id for profile in remaining_profiles)
@@ -472,7 +443,7 @@ def test_duplicate_steam_id_returns_conflict_on_create_and_update() -> None:
         client.__exit__(None, None, None)
 
 
-def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> None:
+def test_concurrent_reciprocal_likes_create_one_match() -> None:
     suffix = uuid4().hex
     tokens: list[str] = []
     client_ip = _unique_test_ip(suffix)
@@ -533,133 +504,6 @@ def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> No
         matches = client.get("/api/v1/matches", headers=headers_a)
         assert matches.status_code == 200, matches.text
         assert len(matches.json()) == 1
-        match_id = matches.json()[0]["id"]
-
-        message_url = f"/api/v1/matches/{match_id}/messages"
-        message_barrier = Barrier(61)
-
-        def send_parallel_message(index: int) -> object:
-            message_barrier.wait(timeout=10)
-            return client.post(
-                message_url,
-                headers=headers_a,
-                json={"body": f"Parallel message {index}"},
-            )
-
-        with ThreadPoolExecutor(max_workers=61) as executor:
-            messages = list(executor.map(send_parallel_message, range(61)))
-        statuses = [response.status_code for response in messages]
-        successful_messages = statuses.count(201)
-        assert successful_messages == 60
-        assert statuses.count(429) == 1
-    finally:
-        for token in tokens:
-            delete_user(client, token)
-        client.__exit__(None, None, None)
-
-
-def test_chat_cursor_pages_messages_with_identical_timestamps() -> None:
-    suffix = uuid4().hex
-    client = TestClient(app, client=(_unique_test_ip(suffix), 50000))
-    client.__enter__()
-    tokens: list[str] = []
-
-    def register(name: str) -> tuple[str, dict[str, str]]:
-        response = client.post(
-            "/api/v1/auth/register",
-            json={
-                **REGISTRATION,
-                "email": f"{name}-{suffix}@example.test",
-                "password": "correct-horse-battery-staple",
-            },
-        )
-        assert response.status_code == 201, response.text
-        token = response.json()["access_token"]
-        tokens.append(token)
-        return token, {"Authorization": f"Bearer {token}"}
-
-    try:
-        _, headers_a = register("cursor-a")
-        _, headers_b = register("cursor-b")
-        profile_a = client.post(
-            "/api/v1/profiles/me",
-            headers=headers_a,
-            json={"nickname": "Cursor A", "steam_id": uuid4().hex},
-        )
-        profile_b = client.post(
-            "/api/v1/profiles/me",
-            headers=headers_b,
-            json={"nickname": "Cursor B", "steam_id": uuid4().hex},
-        )
-        assert profile_a.status_code == 201, profile_a.text
-        assert profile_b.status_code == 201, profile_b.text
-        profile_a_id = profile_a.json()["id"]
-        profile_b_id = profile_b.json()["id"]
-
-        first_like = client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
-        second_like = client.post(f"/api/v1/matches/likes/{profile_a_id}", headers=headers_b)
-        assert first_like.status_code == 200, first_like.text
-        assert second_like.status_code == 200, second_like.text
-        match_id = second_like.json()["match_id"]
-        match_uuid = UUID(match_id)
-        profile_a_uuid = UUID(profile_a_id)
-
-        async def seed_messages_and_read_order() -> list[str]:
-            database_url = settings.database_url.replace("postgresql+asyncpg://", "postgresql://")
-            connection = await asyncpg.connect(database_url)
-            message_ids = [uuid4() for _ in range(5)]
-            timestamp = datetime(2026, 12, 1, tzinfo=UTC)
-            try:
-                await connection.executemany(
-                    """
-                    INSERT INTO chat_messages (id, match_id, sender_profile_id, body, created_at)
-                    VALUES ($1, $2, $3, $4, $5)
-                    """,
-                    [
-                        (message_id, match_uuid, profile_a_uuid, f"Message {index}", timestamp)
-                        for index, message_id in enumerate(message_ids)
-                    ],
-                )
-                rows = await connection.fetch(
-                    """
-                    SELECT id FROM chat_messages
-                    WHERE match_id = $1
-                    ORDER BY created_at ASC, id ASC
-                    """,
-                    match_uuid,
-                )
-                return [str(row["id"]) for row in rows]
-            finally:
-                await connection.close()
-
-        expected = asyncio.run(seed_messages_and_read_order())
-        message_url = f"/api/v1/matches/{match_id}/messages"
-        first_page = client.get(f"{message_url}?limit=2", headers=headers_a)
-        assert first_page.status_code == 200, first_page.text
-        first_page_ids = [message["id"] for message in first_page.json()]
-        assert first_page_ids == expected[-2:]
-
-        second_page = client.get(
-            f"{message_url}?limit=2&before_id={first_page_ids[0]}", headers=headers_a
-        )
-        assert second_page.status_code == 200, second_page.text
-        second_page_ids = [message["id"] for message in second_page.json()]
-        assert second_page_ids == expected[-4:-2]
-
-        third_page = client.get(
-            f"{message_url}?limit=2&before_id={second_page_ids[0]}", headers=headers_a
-        )
-        assert third_page.status_code == 200, third_page.text
-        third_page_ids = [message["id"] for message in third_page.json()]
-        assert third_page_ids == expected[:-4]
-        assert third_page_ids + second_page_ids + first_page_ids == expected
-
-        invalid_cursor = client.get(f"{message_url}?before_id={uuid4()}", headers=headers_a)
-        assert invalid_cursor.status_code == 404
-        obsolete_cursor = client.get(
-            f"{message_url}?before=2026-12-01T00:00:00Z", headers=headers_a
-        )
-        assert obsolete_cursor.status_code == 422
     finally:
         for token in tokens:
             delete_user(client, token)

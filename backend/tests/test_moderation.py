@@ -61,8 +61,6 @@ def test_admin_queue_decisions_and_expiry():
 
         assert client.post(f"/matches/likes/{bid}", headers=a).status_code == 200
         match = client.post(f"/matches/likes/{aid}", headers=b).json()["match_id"]
-        chat = f"/matches/{match}/messages"
-        assert client.post(chat, headers=a, json={"body": "Hello"}).status_code == 201
         complaint = {"profile_id": bid, "reason": "Not their Steam ID"}
 
         def submit(_):
@@ -102,8 +100,7 @@ def test_admin_queue_decisions_and_expiry():
             assert client.get("/matches", headers=a).json() == []
             assert client.get("/matches/likes", headers=b).status_code == 403
             assert client.post(f"/matches/likes/{bid}", headers=a).status_code == 404
-            assert client.get(chat, headers=a).status_code == 403
-            assert client.get(chat, headers=b).status_code == 403
+            assert client.get("/matches", headers=b).status_code == 403
             assert client.delete(f"/admin/blocks/{bid}", headers=b).status_code == 403
             if early_release:
                 assert client.delete(f"/admin/blocks/{bid}", headers=admin).status_code == 204
@@ -112,7 +109,7 @@ def test_admin_queue_decisions_and_expiry():
                     execute("UPDATE player_profiles SET blocked_until=now() WHERE id=$1", bid)
                 )
             assert client.get("/matches", headers=a).json()[0]["id"] == match
-            assert client.get(chat, headers=b).json()[0]["body"] == "Hello"
+            assert client.get("/matches", headers=b).json()[0]["partner_steam_id"]
 
 
 def test_unlike_and_password_protected_deletion():
@@ -132,20 +129,14 @@ def test_unlike_and_password_protected_deletion():
         assert client.get("/matches/likes", headers=b).json()["incoming"]["total"] == 0
         client.post(like, headers=a)
         match = client.post(f"/matches/likes/{aid}", headers=b).json()["match_id"]
-        chat = f"/matches/{match}/messages"
-        assert client.post(chat, headers=a, json={"body": "Hello"}).status_code == 201
-        assert client.get(chat, headers=c).status_code == 404
+        assert client.get("/matches", headers=c).json() == []
         for _ in range(2):
             assert client.delete(like, headers=a).status_code == 204
-        assert client.get(chat, headers=b).status_code == 404
+        assert client.get("/matches", headers=a).json() == []
         assert client.get("/matches", headers=b).json() == []
         assert client.get("/matches/likes", headers=a).json()["incoming"]["total"] == 1
-        count = "SELECT count(*) FROM chat_messages WHERE match_id=$1"
-        assert asyncio.run(execute(count, match)) == 0
         new_match = client.post(like, headers=a).json()["match_id"]
         assert new_match != match
-        new_chat = f"/matches/{new_match}/messages"
-        assert client.post(new_chat, headers=b, json={"body": "Again"}).status_code == 201
         client.post("/reports", headers=b, json={"profile_id": aid, "reason": "Complaint"})
         path = "/accounts/me"
         assert client.delete(path, headers=a).status_code == 422
@@ -157,7 +148,6 @@ def test_unlike_and_password_protected_deletion():
         assert client.get(path, headers=a).status_code == 401
         assert client.get("/reports/mine", headers=b).json() == []
         assert client.get("/matches", headers=b).json() == []
-        assert asyncio.run(execute(count, new_match)) == 0
         fresh = register(client, email)
         assert client.get("/profiles/me", headers=fresh).status_code == 404
         assert client.get("/discovery", headers=fresh).status_code == 409

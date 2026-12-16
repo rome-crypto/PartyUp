@@ -22,9 +22,7 @@
 - [0005 — Приватность предпочтений поиска](adr/0005-private-search-preferences.md)
 - [0006 — Доступ к Steam ID после мэтча](adr/0006-steam-id-visibility.md)
 - [0007 — PyJWT для access token](adr/0007-pyjwt-for-access-tokens.md)
-- [0008 — Курсорная пагинация истории чата](adr/0008-chat-history-cursor.md)
-- [0009 — Индексы запросов чата и мэтчей](adr/0009-chat-and-match-query-indexes.md)
-- [0010 — Чат backend и переход в Steam из интерфейса](adr/0010-backend-chat-steam-handoff.md)
+- [0009 — Индексы запросов мэтчей](adr/0009-chat-and-match-query-indexes.md)
 - [0011 — Скользящие лимиты и проверка риска входа](adr/0011-strict-sliding-window-abuse-controls.md)
 - [0012 — Границы учебного MVP и удаление данных](adr/0012-educational-mvp.md)
 

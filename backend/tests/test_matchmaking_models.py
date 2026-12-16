@@ -3,7 +3,6 @@ from sqlalchemy.orm import configure_mappers
 from app.db.base import Base
 from app.modules.accounts.models import User  # noqa: F401  # noqa: F401
 from app.modules.profiles.models import (
-    ChatMessage,
     GameRole,
     PlayerMatch,
     PlayerPreference,
@@ -20,7 +19,6 @@ def test_matchmaking_tables_are_registered():
         "player_roles",
         "player_preferences",
         "player_matches",
-        "chat_messages",
     }
     assert expected.issubset(Base.metadata.tables)
 
@@ -37,19 +35,10 @@ def test_profile_matchmaking_relationships():
     assert PlayerPreference.profile.property.back_populates == "preferences"
 
 
-def test_query_indexes_cover_chat_pages_and_both_match_sides():
-    chat_indexes = {
-        index.name: tuple(column.name for column in index.columns)
-        for index in ChatMessage.__table__.indexes
-    }
+def test_query_indexes_cover_both_match_sides():
     match_indexes = {
         index.name: tuple(column.name for column in index.columns)
         for index in PlayerMatch.__table__.indexes
     }
 
-    assert chat_indexes["ix_chat_messages_match_created_id"] == (
-        "match_id",
-        "created_at",
-        "id",
-    )
     assert match_indexes["ix_player_matches_profile_high_id"] == ("profile_high_id",)

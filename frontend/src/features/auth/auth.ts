@@ -1,6 +1,21 @@
 import { ApiError, apiRequest } from '../../shared/api/client'
 
 type Credentials = { email: string; password: string }
+type Registration = Credentials & {
+  birth_date: string
+  terms_version: string
+  terms_accepted: boolean
+}
+
+export const termsVersion = '1.0'
+
+export function ageInMoscow(birthDate: string) {
+  // Дату рождения сравниваем как календарную дату без перевода в UTC.
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' }).format(new Date())
+  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4))
+  return today.slice(5) < birthDate.slice(5) ? years - 1 : years
+}
+
 type Token = { access_token: string; expires_in: number }
 type Challenge = { code: string; challenge: string; expires: number; bits: number }
 
@@ -27,7 +42,8 @@ async function solveProof(task: Challenge) {
   }
 }
 
-export async function authenticate(credentials: Credentials, register: boolean) {
+export async function authenticate(credentials: Credentials | Registration) {
+  const register = 'birth_date' in credentials
   const path = register ? '/auth/register' : '/auth/login'
   let result: Token | undefined
   try {

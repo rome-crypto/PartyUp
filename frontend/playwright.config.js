@@ -26,6 +26,7 @@ export default defineConfig({
         // Один неверный пароль включает проверку. Четвёртый запрос с валидной формой получает 429.
         LIMITS__CHALLENGE: '1',
         LIMITS__LOGIN: '3',
+        LIMITS__REGISTRATION: '10',
         ACCESS_TOKEN_MINUTES: '60',
       },
     },

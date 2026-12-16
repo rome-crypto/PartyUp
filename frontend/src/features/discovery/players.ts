@@ -3,6 +3,7 @@ import type { Position } from '../../shared/profileOptions'
 export type Player = {
   id: string
   nickname: string
+  age?: number | null
   likedYou?: boolean
   steamUrl?: string
   hasMicrophone?: boolean | null

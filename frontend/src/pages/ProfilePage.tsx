@@ -87,11 +87,9 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
         nickname,
         avatar_url: readField('avatar') || null,
         steam_id: steamId,
-        age: numberField('age'),
         region: readField('region'),
         bio: readField('bio') || null,
         mmr: rating,
-        // При передаче позиций API может вернуть 500 вместо 409 для занятого Steam ID.
         role_codes: sameRoles ? undefined : codes,
         language: readField('language'),
         play_style: readField('playStyle') || null,
@@ -109,10 +107,7 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
       setSaved(true)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onExpired()
-      else if (profile && !sameRoles && profile.steam_id !== steamId && error instanceof ApiError
-        && (error.status === 0 || error.status === 500)) {
-        setError('Не удалось сохранить анкету. Проверь подключение и ссылку Steam. Этот Steam ID может быть занят.')
-      } else setError(profileError(error))
+      else setError(profileError(error))
     } finally {
       setSaving(false)
     }
@@ -156,12 +151,13 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
               Ссылка на аватар (необязательно)
               <input name="avatar" type="url" className="field" defaultValue={profile?.avatar_url ?? ''} maxLength={2048} />
             </label>
-            <label>
-              Возраст (необязательно)
-              <input name="age" type="number" min={1} max={120} className="field" defaultValue={profile?.age ?? ''} />
-            </label>
+            <div>
+              Возраст
+              <p className="field">{profile ? profile.age ?? 'Не указан' : 'Появится после сохранения'}</p>
+            </div>
             <label className="min-w-0 sm:col-span-2">
               Ссылка на Steam
+              <span className="block text-sm text-muted">Укажи свой профиль. PartyUp не проверяет владение аккаунтом Steam.</span>
               <input
                 name="steamUrl"
                 type="url"

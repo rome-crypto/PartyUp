@@ -14,6 +14,7 @@ function toPlayer(profile: PublicProfile): Player {
   return {
     id: profile.id,
     nickname: profile.nickname,
+    age: profile.age,
     avatarUrl: profile.avatar_url,
     mmr: profile.mmr,
     hasMicrophone: profile.has_microphone,

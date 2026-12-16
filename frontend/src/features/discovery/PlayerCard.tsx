@@ -59,6 +59,7 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, likePen
               </a>
             )}
           </div>
+          {player.age != null && <p className="text-sm text-muted">Возраст · {player.age}</p>}
           {player.mmr === null ? <span className="text-sm text-muted">MMR не указан</span> : <RankMedal mmr={player.mmr} />}
         </div>
       </header>

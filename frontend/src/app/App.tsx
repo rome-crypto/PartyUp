@@ -12,6 +12,7 @@ import LikesPage from '../pages/LikesPage'
 import ProfilePage from '../pages/ProfilePage'
 import { profileError, requestProfile } from '../features/profile/profile'
 import type { Profile } from '../features/profile/profile'
+import DeleteAccount from '../features/auth/DeleteAccount'
 import { logout, restoreSession } from '../features/auth/auth'
 import type { Session } from '../features/auth/auth'
 import { apiRequest, ApiError } from '../shared/api/client'
@@ -76,10 +77,20 @@ export default function App() {
     )
   }
 
-  return <PlayerApp token={session.token} onExpired={expire} steamUrl={steamUrl} onLogout={signOut} pending={pending} />
+  return (
+    <PlayerApp
+      token={session.token}
+      steamUrl={steamUrl}
+      pending={pending}
+      onLogout={signOut}
+      onExpired={expire}
+      onDeleted={() => clearSession('Аккаунт удалён. Можно зарегистрироваться заново.')}
+    />
+  )
 }
 
 type PlayerProps = {
+  onDeleted: () => void
   token: string
   onExpired: () => void
   steamUrl: string
@@ -87,7 +98,7 @@ type PlayerProps = {
   pending: boolean
 }
 
-function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProps) {
+function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }: PlayerProps) {
   const [page, setPage] = useState('profile')
   const [admin, setAdmin] = useState(false)
   const [roleError, setRoleError] = useState(false)
@@ -353,6 +364,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
           </ProfilePage>
         )
       )}
+      {page === 'profile' && <DeleteAccount token={token} onDeleted={onDeleted} onExpired={onExpired} />}
       {reportTarget && (
         <ReportDialog
           nickname={reportTarget.nickname}

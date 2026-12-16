@@ -6,7 +6,10 @@ const api = 'http://127.0.0.1:18029/api/v1'
 async function createPlayer(request) {
   const name = crypto.randomUUID().slice(0, 12)
   const registration = await request.post(api + '/auth/register', {
-    data: { email: name + '@example.com', password: crypto.randomUUID() },
+    data: {
+      email: name + '@example.com', password: crypto.randomUUID(),
+      birth_date: '2000-01-01', terms_version: '1.0', terms_accepted: true,
+    },
   })
   expect(registration.status()).toBe(201)
   const { access_token, expires_in } = await registration.json()
@@ -29,6 +32,8 @@ test('Администратор рассматривает жалобы и сн
   await page.locator('[name=email]').fill(email)
   await page.locator('[name=password]').fill(password)
   await page.locator('[name=confirmPassword]').fill(password)
+  await page.locator('[name=birthDate]').fill('2000-01-01')
+  await page.locator('[name=terms]').check()
   await page.locator('[name=steamUrl]').fill('https://steamcommunity.com/id/test-admin')
   await page.getByRole('button', { name: 'Зарегистрироваться', exact: true }).click()
   await expect(page.locator('[name=nickname]')).toBeVisible()

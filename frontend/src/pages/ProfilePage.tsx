@@ -81,7 +81,7 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
         language: readField('language'),
         play_style: readField('playStyle') || null,
         has_microphone: profile?.has_microphone === null && !micChanged ? null : data.has('hasMicrophone'),
-        is_searching: data.has('looking'),
+        is_searching: profile?.is_searching ?? true,
         preferences: data.has('resetFilters') ? {
           mmr_min: null,
           mmr_max: null,
@@ -215,10 +215,6 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
           <label className="mt-5 flex items-center gap-2">
             <input type="checkbox" name="hasMicrophone" defaultChecked={profile?.has_microphone ?? false} onChange={() => setMicChanged(true)} />
             Есть микрофон {profile?.has_microphone === null && !micChanged && '(пока не указано)'}
-          </label>
-          <label className="mt-4 flex items-center gap-2">
-            <input type="checkbox" name="looking" defaultChecked={profile?.is_searching ?? true} />
-            Ищу тиммейтов
           </label>
         </fieldset>
 

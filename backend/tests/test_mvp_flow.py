@@ -1,6 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from threading import Barrier
 from uuid import UUID, uuid4
 
@@ -9,6 +9,9 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
+from app.modules.accounts import age
+
+REGISTRATION = {"birth_date": "2000-01-01", "terms_version": "1.0", "terms_accepted": True}
 
 PASSWORD = {"password": "correct-horse-battery-staple"}
 
@@ -26,6 +29,70 @@ def _unique_test_ip(suffix: str) -> str:
     return f"2001:db8:{':'.join(suffix[index : index + 4] for index in range(0, 24, 4))}"
 
 
+def test_registration_and_public_age(monkeypatch) -> None:
+    class Clock:
+        instant = datetime(2026, 12, 14, 20, 59, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz):
+            return cls.instant.astimezone(tz)
+
+    monkeypatch.setattr(age, "datetime", Clock)
+    data = {
+        **REGISTRATION,
+        "birth_date": "2008-12-15",
+        "email": f"{uuid4().hex}@example.test",
+        "password": "x" * 15,
+    }
+    path = "/api/v1/auth/register"
+    with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
+        assert client.post(path, json=data).status_code == 422
+        Clock.instant += timedelta(minutes=1)
+        for invalid in (
+            {"terms_accepted": False},
+            {"terms_accepted": "true"},
+            {"terms_version": "0.9"},
+            {"password": "x" * 14},
+            {"password": "x" * 129},
+            {"birth_date": "2008-02-30"},
+            {"birth_date": 0},
+        ):
+            assert client.post(path, json=data | invalid).status_code == 422
+
+        response = client.post(path, json=data)
+        assert response.status_code == 201
+        assert response.json()["expires_in"] == 86400
+        headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
+        profile = "/api/v1/profiles/me"
+        created = client.post(
+            profile, headers=headers, json={"nickname": "Birthday", "steam_id": uuid4().hex}
+        )
+        assert created.status_code == 201
+        assert created.json()["age"] == 18
+        for change in ({"age": 21}, {"birth_date": "2000-01-01"}):
+            assert client.put(profile, headers=headers, json=change).status_code == 422
+        Clock.instant += timedelta(days=365)
+        public = client.get(f"/api/v1/profiles/{created.json()['id']}", headers=headers)
+        assert public.json()["age"] == 19
+        assert "birth_date" not in public.json()
+
+    async def check_account() -> None:
+        url = settings.database_url.replace("postgresql+asyncpg://", "postgresql://")
+        connection = await asyncpg.connect(url)
+        try:
+            row = await connection.fetchrow(
+                "SELECT birth_date, terms_version, terms_accepted_at FROM users WHERE email=$1",
+                data["email"],
+            )
+            assert row["birth_date"] == date(2008, 12, 15)
+            assert row["terms_version"] == "1.0"
+            assert row["terms_accepted_at"] is not None
+        finally:
+            await connection.close()
+
+    asyncio.run(check_account())
+
+
 def test_core_user_journey() -> None:
     suffix = uuid4().hex
     client_ip = _unique_test_ip(suffix)
@@ -36,7 +103,9 @@ def test_core_user_journey() -> None:
     def register(name: str) -> tuple[str, str]:
         email = f"{name}-{suffix}@example.test"
         password = "correct-horse-battery-staple"
-        response = client.post("/api/v1/auth/register", json={"email": email, "password": password})
+        response = client.post(
+            "/api/v1/auth/register", json={**REGISTRATION, "email": email, "password": password}
+        )
         assert response.status_code == 201
         token = response.json()["access_token"]
         users.append((email, token))
@@ -55,7 +124,7 @@ def test_core_user_journey() -> None:
         assert client.get("/api/v1/accounts/me").status_code == 401
         duplicate = client.post(
             "/api/v1/auth/register",
-            json={"email": users[0][0], "password": "correct-horse-battery-staple"},
+            json={**REGISTRATION, "email": users[0][0], "password": "correct-horse-battery-staple"},
         )
         assert duplicate.status_code == 409
         invalid_login = client.post(
@@ -68,7 +137,6 @@ def test_core_user_journey() -> None:
             headers=headers_a,
             json={
                 "nickname": "Player A",
-                "age": 22,
                 "avatar_url": "https://example.test/a.png",
                 "steam_id": "76561198000000001",
                 "mmr": 2500,
@@ -345,6 +413,7 @@ def test_duplicate_steam_id_returns_conflict_on_create_and_update() -> None:
         response = client.post(
             "/api/v1/auth/register",
             json={
+                **REGISTRATION,
                 "email": f"{name}-{suffix}@example.test",
                 "password": "correct-horse-battery-staple",
             },
@@ -414,6 +483,7 @@ def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> No
         response = client.post(
             "/api/v1/auth/register",
             json={
+                **REGISTRATION,
                 "email": f"{name}-{suffix}@example.test",
                 "password": "correct-horse-battery-staple",
             },
@@ -498,6 +568,7 @@ def test_chat_cursor_pages_messages_with_identical_timestamps() -> None:
         response = client.post(
             "/api/v1/auth/register",
             json={
+                **REGISTRATION,
                 "email": f"{name}-{suffix}@example.test",
                 "password": "correct-horse-battery-staple",
             },

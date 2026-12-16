@@ -21,7 +21,14 @@ async def execute(query, *args):
 
 
 def register(client, email):
-    credentials = {"email": email, "password": PASSWORD, "role": "admin"}
+    credentials = {
+        "email": email,
+        "password": PASSWORD,
+        "role": "admin",
+        "birth_date": "2000-01-01",
+        "terms_version": "1.0",
+        "terms_accepted": True,
+    }
     response = client.post("/auth/register", json=credentials)
     assert response.status_code == 201
     return {"Authorization": f"Bearer {response.json()['access_token']}"}

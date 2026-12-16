@@ -102,7 +102,13 @@ def test_operation_budgets_and_shared_account_limit(monkeypatch) -> None:
         monkeypatch.setattr(settings.limits, name, 1)
     monkeypatch.setattr(settings.limits, "account", 6)
     with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
-        payload = {"email": f"{uuid4().hex}@example.test", "password": "valid-password"}
+        payload = {
+            "email": f"{uuid4().hex}@example.test",
+            "password": "valid-password-123",
+            "birth_date": "2000-01-01",
+            "terms_version": "1.0",
+            "terms_accepted": True,
+        }
         token = client.post("/api/v1/auth/register", json=payload).json()["access_token"]
         client.headers["Authorization"] = f"Bearer {token}"
         try:
@@ -154,13 +160,19 @@ def test_unknown_email_also_gets_challenge(monkeypatch) -> None:
 
 def test_login_risk_across_ips_and_reset_after_success(caplog) -> None:
     email = f"{uuid4().hex}@example.test"
-    good = {"email": email, "password": "valid-password"}
+    good = {"email": email, "password": "valid-password-123"}
     bad = {"email": email.upper(), "password": "wrong-password"}
     login = "/api/v1/auth/login"
     for index in range(2):
         with TestClient(app, client=(_unique_test_ip(uuid4().hex), 50000)) as client:
             if index == 0:
-                assert client.post("/api/v1/auth/register", json=good).status_code == 201
+                registration = {
+                    **good,
+                    "birth_date": "2000-01-01",
+                    "terms_version": "1.0",
+                    "terms_accepted": True,
+                }
+                assert client.post("/api/v1/auth/register", json=registration).status_code == 201
             for _ in range(5):
                 assert client.post(login, json=bad).status_code == 401
             limited = client.post(login, json=good)
@@ -231,6 +243,9 @@ def test_registration_rate_limit_rejects_excess_requests() -> None:
                 "/api/v1/auth/register",
                 json={
                     "email": f"rate-limit-{index}-{suffix}@example.test",
+                    "birth_date": "2000-01-01",
+                    "terms_version": "1.0",
+                    "terms_accepted": True,
                     "password": "correct-horse-battery-staple",
                 },
             )

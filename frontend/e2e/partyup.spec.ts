@@ -101,7 +101,10 @@ test('Два игрока находят друг друга и управляю
   await test.step('До взаимного лайка ссылки нет у обоих игроков', async () => {
     await findPlayer(page, second.name)
     await button(page, 'Поставить лайк — ' + second.name).click()
-    await expect(button(page, 'Лайк поставлен — ' + second.name)).toBeDisabled()
+    await button(page, 'Снять лайк — ' + second.name).click()
+    await expect(button(page, 'Поставить лайк — ' + second.name)).toBeEnabled()
+    await button(page, 'Поставить лайк — ' + second.name).click()
+    await expect(button(page, 'Снять лайк — ' + second.name)).toBeEnabled()
     await openLikes(page)
     await expect(card(page, second.name)).toBeVisible()
     await expect(page.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
@@ -116,6 +119,43 @@ test('Два игрока находят друг друга и управляю
     await page.reload()
     await openLikes(page)
     await expect(card(page, second.name).getByRole('link')).toHaveAttribute('href', second.steam)
+    await findPlayer(page, second.name)
+  })
+
+  await test.step('Отмена и ошибки снятия лайка сохраняют мэтч', async () => {
+    await button(page, 'Снять лайк — ' + second.name).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Вы оба перестанете видеть ссылки')
+    await button(page, 'Отмена').click()
+    await openLikes(page)
+    await expect(card(page, second.name).getByRole('link')).toHaveAttribute('href', second.steam)
+
+    await button(page, 'Снять лайк — ' + second.name).click()
+    for (const status of [403, 429]) {
+      await page.route('**/matches/likes/*', (route) => route.fulfill({ status, json: {} }), { times: 1 })
+      await button(page, 'Снять лайк').click()
+      await expect(dialog.getByRole('alert')).toContainText(status === 403 ? 'Доступ запрещён' : 'Слишком много запросов')
+      await expect(card(page, second.name).locator('a')).toHaveAttribute('href', second.steam)
+    }
+    await button(page, 'Отмена').click()
+  })
+
+  await test.step('Разрыв мэтча скрывает Steam и сохраняет встречный лайк', async () => {
+    await button(other, 'Снять лайк — ' + first.name).click()
+    await button(other, 'Снять лайк').click()
+    const incoming = other.getByRole('region', { name: 'Лайки тебе' })
+    await expect(incoming).toContainText(first.name)
+    await expect(other.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
+    await page.reload()
+    await openLikes(page)
+    await expect(page.getByRole('region', { name: 'Лайкнутые тобой' })).toContainText(second.name)
+    await expect(page.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
+
+    // Восстанавливаем мэтч и проверяем устаревшую карточку исходящего лайка.
+    await button(other, 'Поставить лайк — ' + first.name).click()
+    await expect(card(other, first.name).getByRole('link')).toHaveAttribute('href', first.steam)
+    await button(page, 'Снять лайк — ' + second.name).click()
+    await button(page, 'Отмена').click()
     await findPlayer(page, second.name)
   })
 

@@ -44,7 +44,7 @@ export default function DeleteAccount({ token, onDeleted, onExpired }: Props) {
         }}>
         <form className="space-y-4" onSubmit={remove}>
           <h2 id="delete-title">Удалить аккаунт навсегда?</h2>
-          <p>Анкета, лайки, мэтчи, сообщения и жалобы в обе стороны, включая открытые, будут удалены без возможности восстановления.</p>
+          <p>Анкета, лайки, мэтчи и жалобы в обе стороны, включая открытые, будут удалены без возможности восстановления.</p>
           <label className="block">
             Текущий пароль
             <input name="password" className="field" type="password" autoComplete="current-password"

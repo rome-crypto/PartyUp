@@ -64,6 +64,7 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, likePen
         </div>
       </header>
 
+      {showMatch && <p className="mt-3 text-sm font-bold text-accent">У вас мэтч</p>}
       <ul className="mt-4 flex flex-wrap gap-2" aria-label="Игровые позиции">
         {player.positions.map((position) => {
           const { icon: Icon, style } = roles[position]
@@ -94,14 +95,14 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, likePen
         <button
           type="button"
           className="like max-[370px]:flex-1 disabled:cursor-default"
-          disabled={liked || likePending}
+          disabled={likePending}
           onClick={() => onLike(player.id)}
           aria-pressed={liked}
-          aria-label={`${liked ? 'Лайк поставлен' : 'Поставить лайк'} — ${player.nickname}`}
-          title={liked ? 'Лайк поставлен' : 'Поставить лайк'}
+          aria-label={`${liked ? 'Снять лайк' : 'Поставить лайк'} — ${player.nickname}`}
+          title={liked ? 'Снять лайк' : 'Поставить лайк'}
         >
           <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
-          <span role="status">{showMatch ? 'У вас мэтч' : liked ? 'Нравится' : 'Лайк'}</span>
+          <span role="status">{liked ? 'Снять лайк' : 'Лайк'}</span>
         </button>
       </footer>
     </article>

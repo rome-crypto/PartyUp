@@ -88,7 +88,7 @@ Workflow-файлы находятся в .github/workflows/.
 | backend-ci.yml | Python 3.14, PostgreSQL 17, Ruff lint/format, alembic upgrade head, pytest -v, Docker Compose health smoke check |
 | frontend-ci.yml | Node.js 22, npm ci, проверка типов TypeScript и production build |
 
-Frontend workflow запускает сборку, но не тесты: в текущем frontend/package.json нет test script или зависимости Vitest.
+Frontend workflow проверяет сборку. Сквозные тесты запускаются отдельно командой `npm run test:e2e` из `frontend/`.
 
 ## Git workflow
 

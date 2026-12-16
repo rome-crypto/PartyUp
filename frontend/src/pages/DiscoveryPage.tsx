@@ -5,14 +5,14 @@ import { roleCodes } from '../features/profile/profile'
 import { ApiError } from '../shared/api/client'
 import PlayerCard from '../features/discovery/PlayerCard'
 import type { Player } from '../features/discovery/players'
-import { languages, positions, regions } from '../shared/profileOptions'
+import { languages, MAX_MMR, positions, regions } from '../shared/profileOptions'
 
 type Props = {
   token: string
   search: typeof initialSearch
   onSearch: (search: typeof initialSearch) => void
   onExpired: () => void
-  micRequired: boolean
+  hasOldFilters: boolean
   likedIds: string[]
   matches: Player[]
   likePending: boolean
@@ -21,7 +21,7 @@ type Props = {
 }
 
 export default function DiscoveryPage({
-  token, search, onSearch, onExpired, micRequired, likedIds, matches, likePending, onLike, onReport,
+  token, search, onSearch, onExpired, hasOldFilters, likedIds, matches, likePending, onLike, onReport,
 }: Props) {
   const { nickname, role, region, language, minMmr, maxMmr, sort, page } = search
   const [results, setResults] = useState<Player[]>([])
@@ -33,6 +33,8 @@ export default function DiscoveryPage({
   let mmrError = ''
   if (!/^\d*$/.test(minMmr) || !/^\d*$/.test(maxMmr)) {
     mmrError = 'Введи MMR целыми числами от 0.'
+  } else if (Number(minMmr) > MAX_MMR || Number(maxMmr) > MAX_MMR) {
+    mmrError = 'MMR не может превышать 15 000.'
   } else if (minMmr && maxMmr && Number(minMmr) > Number(maxMmr)) {
     mmrError = 'Минимальный MMR не может быть больше максимального.'
   }
@@ -153,10 +155,11 @@ export default function DiscoveryPage({
         </button>
       </fieldset>
 
-      <p className="mb-4 text-sm text-muted">
-        Для пустых полей используются предпочтения из «Моей анкеты».
-        {micRequired && <strong className="text-accent"> Только с микрофоном.</strong>}
-      </p>
+      {hasOldFilters && (
+        <p className="mb-4 text-sm text-muted">
+          На поиск влияют старые настройки. Сохрани анкету ещё раз, чтобы их сбросить.
+        </p>
+      )}
       {mmrError && (
         <p id="mmr-error" role="alert" className="text-sm text-orange-300">{mmrError}</p>
       )}

@@ -70,6 +70,15 @@ test('Два игрока находят друг друга и управляю
     await register(other, second)
   })
 
+  await test.step('Обычный игрок не может открыть очередь жалоб', async () => {
+    await expect(button(page, 'Модерация')).toHaveCount(0)
+    const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('partyup.session')!).token)
+    const response = await page.request.get('http://127.0.0.1:18029/api/v1/admin/reports', {
+      headers: { Authorization: 'Bearer ' + token },
+    })
+    expect(response.status()).toBe(403)
+  })
+
   await test.step('До взаимного лайка ссылки нет у обоих игроков', async () => {
     await findPlayer(page, second.name)
     await button(page, 'Поставить лайк — ' + second.name).click()
@@ -94,18 +103,21 @@ test('Два игрока находят друг друга и управляю
   await test.step('Жалоба остаётся после перезагрузки', async () => {
     const reason = 'Проверка жалобы на ' + second.name
     await card(page, second.name).getByRole('button', { name: /Пожаловаться/ }).click()
+    await page.getByLabel('Игрок указал чужой Steam ID').check()
     await page.getByPlaceholder('Опиши, что произошло').fill(reason)
     await button(page, 'Отправить жалобу').click()
     await button(page, 'Готово').click()
     await page.reload()
     await button(page, 'Мои жалобы').click()
-    await expect(page.getByRole('dialog')).toContainText(reason)
+    await expect(page.getByRole('dialog')).toContainText('Чужой Steam ID. ' + reason)
     await button(page, 'Закрыть').click()
   })
 
   await test.step('Блокировка скрывает совпадение и ссылку у обоих', async () => {
     await openLikes(page)
     await card(page, second.name).getByRole('button', { name: /Пожаловаться/ }).click()
+    await expect(page.getByText('Жалоба на рассмотрении')).toBeVisible()
+    await expect(button(page, 'Отправить жалобу')).toHaveCount(0)
     await button(page, 'Заблокировать игрока').click()
     await expect(page.getByText('Пока нет взаимных лайков.')).toBeVisible()
     await page.reload()

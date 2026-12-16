@@ -13,6 +13,9 @@ type Props = {
 export default function ReportDialog({ nickname, savedReason, onSave, onBlock, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [reason, setReason] = useState('')
+  const [foreignSteam, setForeignSteam] = useState(false)
+  const prefix = foreignSteam ? 'Чужой Steam ID. ' : ''
+  const maxLength = 1000 - prefix.length
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export default function ReportDialog({ nickname, savedReason, onSave, onBlock, o
       setError('Введи хотя бы 3 символа без учёта пробелов по краям.')
       return
     }
-    run(() => onSave(text))
+    run(() => onSave(prefix + text))
   }
 
   return (
@@ -73,13 +76,18 @@ export default function ReportDialog({ nickname, savedReason, onSave, onBlock, o
         </div>
       ) : (
         <form className="mt-4" onSubmit={submitReport}>
+          <label className="mb-3 flex items-center gap-2">
+            <input type="checkbox" disabled={pending} checked={foreignSteam}
+              onChange={(event) => setForeignSteam(event.target.checked)} />
+            Игрок указал чужой Steam ID
+          </label>
           <label>
             Причина жалобы
             <textarea disabled={pending}
               className="field"
               placeholder="Опиши, что произошло"
               rows={4}
-              maxLength={1000}
+              maxLength={maxLength}
               value={reason}
               onChange={(event) => {
                 setReason(event.target.value)
@@ -91,12 +99,12 @@ export default function ReportDialog({ nickname, savedReason, onSave, onBlock, o
           </label>
           <div className="mt-2 flex justify-between gap-3 text-xs text-muted">
             <span id="report-hint">Минимум 3 символа</span>
-            <span>{reason.length} / 1000</span>
+            <span>{reason.length} / {maxLength}</span>
           </div>
           <p className="my-5 font-medium text-muted">Жалоба не блокирует игрока автоматически.</p>
           <div className="flex justify-end gap-3 max-[370px]:flex-col">
             <button type="button" className="secondary" onClick={() => dialog.current?.close()}>Отмена</button>
-            <button disabled={pending} type="submit" className="primary">Отправить жалобу</button>
+            <button disabled={pending || reason.length > maxLength} type="submit" className="primary">Отправить жалобу</button>
           </div>
         </form>
       )}

@@ -34,6 +34,8 @@ class User(Base):
         nullable=False,
     )
 
+    role: Mapped[str] = mapped_column(String(16), server_default="user")
+
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,

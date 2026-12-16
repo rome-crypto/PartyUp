@@ -18,6 +18,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -62,6 +63,12 @@ class PlayerProfile(Base):
         nullable=False,
     )
     nickname: Mapped[str] = mapped_column(String(40), nullable=False)
+    blocked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @classmethod
+    def available(cls):
+        return cls.blocked_until.is_(None) | (cls.blocked_until <= func.now())
+
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
     age: Mapped[int | None] = mapped_column(Integer)
     language: Mapped[str | None] = mapped_column(String(16))
@@ -228,6 +235,13 @@ class PlayerBlock(Base):
 class PlayerReport(Base):
     __tablename__ = "player_reports"
     __table_args__ = (
+        Index(
+            "uq_open_player_report",
+            "reporter_profile_id",
+            "reported_profile_id",
+            unique=True,
+            postgresql_where=text("status = 'open'"),
+        ),
         CheckConstraint(
             "reporter_profile_id <> reported_profile_id", name="ck_player_reports_not_self"
         ),
@@ -242,6 +256,9 @@ class PlayerReport(Base):
     )
     reason: Mapped[str] = mapped_column(String(1000), nullable=False)
     status: Mapped[str] = mapped_column(String(16), server_default="open", nullable=False)
+    reply: Mapped[str | None] = mapped_column(String(1000))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

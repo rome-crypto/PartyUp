@@ -57,6 +57,13 @@ async def _authorized_match(
     partner_id = (
         match.profile_high_id if match.profile_low_id == profile.id else match.profile_low_id
     )
+    blocked_profile = await session.scalar(
+        select(PlayerProfile.id).where(
+            PlayerProfile.id.in_([profile.id, partner_id]), ~PlayerProfile.available()
+        )
+    )
+    if blocked_profile is not None:
+        raise HTTPException(status_code=403, detail="Chat unavailable")
     block = await session.scalar(
         select(PlayerBlock.id).where(
             or_(

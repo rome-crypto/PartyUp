@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import delete, exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -12,11 +12,11 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_unblocked
 from app.modules.profiles.models import PlayerBlock, PlayerLike, PlayerMatch, PlayerProfile
 from app.modules.profiles.schemas import PublicProfileRead
 
-router = APIRouter(prefix="/matches", tags=["Matches"])
+router = APIRouter(prefix="/matches", tags=["Matches"], dependencies=[Depends(require_unblocked)])
 
 
 class LikeResult(BaseModel):
@@ -90,6 +90,7 @@ async def like_profile(
         await session.scalars(
             select(PlayerProfile)
             .where(PlayerProfile.id.in_(pair_ids))
+            .where(PlayerProfile.available())
             .order_by(PlayerProfile.id)
             .with_for_update()
             .execution_options(populate_existing=True)
@@ -151,6 +152,39 @@ async def like_profile(
     return LikeResult(matched=True, match_id=match.id)
 
 
+@router.delete("/likes/{target_profile_id}", status_code=204)
+async def unlike_profile(
+    target_profile_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> None:
+    source = await _my_profile(session, user.id)
+    if source.id == target_profile_id:
+        raise HTTPException(status_code=422, detail="You cannot unlike your own profile")
+    await enforce_rate_limit(
+        session, scope="player-likes", subject=str(source.id), limit=settings.limits.likes
+    )
+    low, high = sorted((source.id, target_profile_id))
+    # Берём те же блокировки в том же порядке, что при создании лайка.
+    await session.execute(
+        select(PlayerProfile.id)
+        .where(PlayerProfile.id.in_([low, high]))
+        .order_by(PlayerProfile.id)
+        .with_for_update()
+    )
+    await session.execute(
+        delete(PlayerLike).where(
+            PlayerLike.from_profile_id == source.id, PlayerLike.to_profile_id == target_profile_id
+        )
+    )
+    await session.execute(
+        delete(PlayerMatch).where(
+            PlayerMatch.profile_low_id == low, PlayerMatch.profile_high_id == high
+        )
+    )
+    await session.commit()
+
+
 @router.get("", response_model=list[MatchView])
 async def list_matches(
     user: User = Depends(get_current_user),
@@ -176,7 +210,9 @@ async def list_matches(
         )
         if await _blocked(session, profile.id, partner_id):
             continue
-        partner = await session.scalar(select(PlayerProfile).where(PlayerProfile.id == partner_id))
+        partner = await session.scalar(
+            select(PlayerProfile).where(PlayerProfile.id == partner_id, PlayerProfile.available())
+        )
         if partner is not None:
             result.append(
                 MatchView(
@@ -225,6 +261,7 @@ async def list_pending_likes(
         .join(PlayerLike, PlayerLike.from_profile_id == PlayerProfile.id)
         .where(
             PlayerLike.to_profile_id == profile.id,
+            PlayerProfile.available(),
             ~incoming_reverse,
             ~blocked_pair,
         )
@@ -234,6 +271,7 @@ async def list_pending_likes(
         .join(PlayerLike, PlayerLike.to_profile_id == PlayerProfile.id)
         .where(
             PlayerLike.from_profile_id == profile.id,
+            PlayerProfile.available(),
             ~outgoing_reverse,
             ~blocked_pair,
         )

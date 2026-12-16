@@ -9,11 +9,13 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_unblocked
 from app.modules.profiles.models import GameRole, PlayerBlock, PlayerProfile
 from app.modules.profiles.schemas import PublicProfileRead
 
-router = APIRouter(prefix="/discovery", tags=["Discovery"])
+router = APIRouter(
+    prefix="/discovery", tags=["Discovery"], dependencies=[Depends(require_unblocked)]
+)
 
 
 @router.get(
@@ -59,6 +61,7 @@ async def search_profiles(
     query = (
         select(PlayerProfile)
         .where(PlayerProfile.is_searching.is_(True), PlayerProfile.user_id != user.id)
+        .where(PlayerProfile.available())
         .where(
             ~exists(
                 select(PlayerBlock.id).where(

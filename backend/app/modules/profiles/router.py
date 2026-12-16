@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.db.session import get_db
 from app.modules.abuse.services import enforce_rate_limit
 from app.modules.accounts.models import User
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_unblocked
 from app.modules.profiles.models import (
     GameRole,
     PlayerBlock,
@@ -66,7 +66,7 @@ async def get_my_profile(
     "/me",
     response_model=ProfileRead,
     status_code=status.HTTP_201_CREATED,
-    description="Для создания анкеты обязателен nickname. Передавайте коды ролей в role_codes.",
+    description="Обязательны nickname и steam_id. Передавайте коды ролей в role_codes.",
     responses={409: {"description": "Анкета уже существует или Steam ID занят"}},
 )
 async def create_my_profile(
@@ -81,6 +81,8 @@ async def create_my_profile(
         raise HTTPException(status_code=422, detail="nickname is required")
     if await _profile_query(session, user.id) is not None:
         raise HTTPException(status_code=409, detail="Profile already exists")
+    if not data.steam_id:
+        raise HTTPException(status_code=422, detail="steam_id is required")
 
     roles = []
     if data.role_codes:
@@ -116,6 +118,9 @@ async def update_my_profile(
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
 
+    if data.steam_id is not None and data.steam_id != profile.steam_id:
+        await require_unblocked(user, session)
+
     preference_updates = (
         data.preferences.model_dump(exclude_unset=True) if data.preferences is not None else {}
     )
@@ -130,10 +135,7 @@ async def update_my_profile(
         if mmr_min is not None and mmr_max is not None and mmr_min > mmr_max:
             raise HTTPException(status_code=422, detail="mmr_min must not exceed mmr_max")
 
-    values = data.model_dump(exclude_unset=True, exclude={"role_codes", "preferences"})
-    for key, value in values.items():
-        setattr(profile, key, value)
-
+    # Загружаем роли до изменения Steam ID, иначе autoflush обойдёт обработку 409.
     if data.role_codes is not None:
         roles = (
             (await session.execute(select(GameRole).where(GameRole.code.in_(data.role_codes))))
@@ -143,6 +145,10 @@ async def update_my_profile(
         if len(roles) != len(set(data.role_codes)):
             raise HTTPException(status_code=422, detail="Unknown role code")
         profile.preferred_roles = list(roles)
+
+    values = data.model_dump(exclude_unset=True, exclude={"role_codes", "preferences"})
+    for key, value in values.items():
+        setattr(profile, key, value)
 
     if data.preferences is not None:
         if profile.preferences is None:
@@ -154,7 +160,9 @@ async def update_my_profile(
     return await _profile_query(session, user.id)  # type: ignore[return-value]
 
 
-@router.get("/{profile_id}", response_model=PublicProfileRead)
+@router.get(
+    "/{profile_id}", response_model=PublicProfileRead, dependencies=[Depends(require_unblocked)]
+)
 async def get_profile(
     profile_id: UUID,
     user: User = Depends(get_current_user),
@@ -162,7 +170,7 @@ async def get_profile(
 ) -> PlayerProfile:
     result = await session.execute(
         select(PlayerProfile)
-        .where(PlayerProfile.id == profile_id)
+        .where(PlayerProfile.id == profile_id, PlayerProfile.available())
         .options(
             selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
         )

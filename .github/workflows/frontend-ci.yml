@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - qa-release
       - "feature/**"
     paths:
       - "frontend/**"

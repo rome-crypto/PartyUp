@@ -22,10 +22,13 @@ function card(page: Page, name: string) {
 async function register(page: Page, user: ReturnType<typeof player>) {
   await page.goto('/')
   await button(page, 'Нет аккаунта? Зарегистрироваться').click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.locator('[name=email]').fill(user.email)
   await page.locator('[name=password]').fill(user.password)
   await page.locator('[name=confirmPassword]').fill(user.password)
   await page.locator('[name=steamUrl]').fill(user.steam)
+  await page.locator('[name=birthDate]').fill('2000-01-01')
+  await page.locator('[name=terms]').check()
   await button(page, 'Зарегистрироваться').click()
 
   await page.locator('[name=nickname]').fill(user.name)

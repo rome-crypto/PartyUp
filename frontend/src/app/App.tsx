@@ -5,13 +5,14 @@ import MyReports from '../features/reports/MyReports'
 import type { MyReport } from '../features/reports/reports'
 import type { Player } from '../features/discovery/players'
 import ReportDialog from '../features/reports/ReportDialog'
-import DemoAdmin from '../pages/AdminPage'
+import AdminPage from '../pages/AdminPage'
 import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
 import ProfilePage from '../pages/ProfilePage'
 import { profileError, requestProfile } from '../features/profile/profile'
 import type { Profile } from '../features/profile/profile'
+import DeleteAccount from '../features/auth/DeleteAccount'
 import { logout, restoreSession } from '../features/auth/auth'
 import type { Session } from '../features/auth/auth'
 import { apiRequest, ApiError } from '../shared/api/client'
@@ -20,7 +21,6 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(restoreSession)
   const [notice, setNotice] = useState('')
   const [steamUrl, setSteamUrl] = useState('')
-  const [admin, setAdmin] = useState(false)
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
@@ -64,15 +64,10 @@ export default function App() {
     clearSession('Сессия истекла. Войди снова.')
   }
 
-  if (import.meta.env.DEV && admin) {
-    return <DemoAdmin onLogout={() => setAdmin(false)} />
-  }
-
   if (!session) {
     return (
       <AuthPage
         notice={notice}
-        onAdminLogin={() => setAdmin(true)}
         onLogin={(next, steam) => {
           setSteamUrl(steam)
           setSession(next)
@@ -82,10 +77,20 @@ export default function App() {
     )
   }
 
-  return <PlayerApp token={session.token} onExpired={expire} steamUrl={steamUrl} onLogout={signOut} pending={pending} />
+  return (
+    <PlayerApp
+      token={session.token}
+      steamUrl={steamUrl}
+      pending={pending}
+      onLogout={signOut}
+      onExpired={expire}
+      onDeleted={() => clearSession('Аккаунт удалён. Можно зарегистрироваться заново.')}
+    />
+  )
 }
 
 type PlayerProps = {
+  onDeleted: () => void
   token: string
   onExpired: () => void
   steamUrl: string
@@ -93,8 +98,23 @@ type PlayerProps = {
   pending: boolean
 }
 
-function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProps) {
+function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }: PlayerProps) {
   const [page, setPage] = useState('profile')
+  const [admin, setAdmin] = useState(false)
+  const [roleError, setRoleError] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    apiRequest<{ role: string }>('/accounts/me', { token }).then((account) => {
+      if (active) setAdmin(account?.role === 'admin')
+    }).catch((error) => {
+      if (!active) return
+      if (error instanceof ApiError && error.status === 401) onExpired()
+      else setRoleError(true)
+    })
+    return () => { active = false }
+  }, [token])
+
   const [profile, setProfile] = useState<Profile | null>()
   const [loadError, setLoadError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -130,6 +150,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
 
   function errorMessage(error: unknown) {
     if (error instanceof ApiError && error.status === 401) onExpired()
+    if (error instanceof ApiError && error.detail === 'Temporarily blocked') return 'Аккаунт временно заблокирован.'
     return error instanceof Error ? error.message : 'Не удалось получить данные.'
   }
 
@@ -185,6 +206,10 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
       if (!report) throw new Error('Сервер не подтвердил отправку жалобы.')
       setReports((previous) => [report, ...previous])
     } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.detail === 'Report already open') {
+        setHistoryVersion((value) => value + 1)
+        throw new Error('Жалоба на этого игрока уже рассматривается.')
+      }
       throw new Error(errorMessage(error))
     }
   }
@@ -251,7 +276,16 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
         </div>
       </header>
 
-      {page !== 'profile' && !listsReady && (
+      {page === 'profile' && admin && (
+        <div className="wrapper pt-4">
+          <button className="secondary" onClick={() => setPage('admin')}>Модерация</button>
+        </div>
+      )}
+      {page === 'profile' && roleError && (
+        <p role="alert" className="wrapper text-orange-300">Не удалось проверить роль. Обнови страницу.</p>
+      )}
+      {page === 'admin' && admin && <AdminPage token={token} onExpired={onExpired} />}
+      {page !== 'profile' && page !== 'admin' && !listsReady && (
         <main className="wrapper">
           {profile === null ? <p>Сначала создай анкету в разделе «Моя анкета».</p> :
             loadError || historyError || playersError ? (
@@ -266,7 +300,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
             ) : <p role="status">Загружаем игроков…</p>}
         </main>
       )}
-      {page !== 'profile' && likeError && <p role="alert" className="wrapper text-orange-300">{likeError}</p>}
+      {page !== 'profile' && page !== 'admin' && likeError && <p role="alert" className="wrapper text-orange-300">{likeError}</p>}
       {page === 'discovery' && listsReady && (
         <DiscoveryPage
           token={token}
@@ -330,6 +364,7 @@ function PlayerApp({ token, onExpired, steamUrl, onLogout, pending }: PlayerProp
           </ProfilePage>
         )
       )}
+      {page === 'profile' && <DeleteAccount token={token} onDeleted={onDeleted} onExpired={onExpired} />}
       {reportTarget && (
         <ReportDialog
           nickname={reportTarget.nickname}

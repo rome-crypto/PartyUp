@@ -1,20 +1,16 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../shared/api/client'
-import { authenticate } from '../features/auth/auth'
+import { ageInMoscow, authenticate, termsVersion } from '../features/auth/auth'
 import type { Session } from '../features/auth/auth'
 import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
-
-const adminEmail = 'admin@partyup.test'
-const adminPassword = 'PartyUpDemo1'
 
 type Props = {
   onLogin: (session: Session, steamUrl: string) => void
   notice: string
-  onAdminLogin: () => void
 }
 
-export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
+export default function AuthPage({ onLogin, notice }: Props) {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [steamError, setSteamError] = useState('')
@@ -36,19 +32,27 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
     const form = event.currentTarget
     const data = new FormData(form)
 
-    if (import.meta.env.DEV && String(data.get('email')).trim().toLowerCase() === adminEmail) {
-      if (register) {
-        setError('Этот адрес занят тестовым администратором.')
-      } else if (data.get('password') === adminPassword) {
-        onAdminLogin()
-      } else {
-        setError('Неверный пароль администратора.')
-      }
-      return
-    }
-
     const steamUrl = String(data.get('steamUrl') ?? '').trim()
+    const credentials = {
+      email: String(data.get('email')).trim(),
+      password: String(data.get('password')),
+    }
+    const birthDate = String(data.get('birthDate') ?? '')
+    const accepted = data.has('terms')
     if (register) {
+      const age = ageInMoscow(birthDate)
+      if (!birthDate || age < 18 || age > 120) {
+        setError('Регистрация доступна с 18 до 120 лет по московской дате.')
+        return
+      }
+      if (!accepted) {
+        setError('Для регистрации нужно принять соглашение.')
+        return
+      }
+      if (Array.from(credentials.password).length < 15) {
+        setError('Пароль должен содержать минимум 15 символов.')
+        return
+      }
       if (data.get('password') !== data.get('confirmPassword')) {
         setError('Пароли не совпадают.')
         return
@@ -63,13 +67,18 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
     setPending(true)
     clearMessage()
     try {
-      const session = await authenticate({
-        email: String(data.get('email')).trim(),
-        password: String(data.get('password')),
-      }, register)
+      const session = await authenticate(register ? {
+        ...credentials,
+        birth_date: birthDate,
+        terms_version: termsVersion,
+        terms_accepted: accepted,
+      } : credentials)
       onLogin(session, steamUrl)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (register && error instanceof ApiError && error.status === 422 && Array.isArray(error.detail)
+        && error.detail.some((issue) => issue.loc?.includes('birth_date'))) {
+        setError('Проверь дату рождения. Регистрация доступна с 18 до 120 лет по московской дате.')
+      } else if (error instanceof ApiError && error.status === 401) {
         setError('Неверная почта или пароль.')
       } else if (error instanceof ApiError && error.status === 409) {
         setError('Эта почта уже зарегистрирована.')
@@ -90,15 +99,6 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
       {register && <p className="mt-3 text-sm text-muted">Ссылка Steam заполнится в анкете после регистрации.</p>}
       {notice && !error && <p role="status" className="mt-3 text-sm text-orange-300">{notice}</p>}
 
-      {import.meta.env.DEV && !register && (
-        <div className="mt-5 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm">
-          <p className="font-bold text-accent">Демо-вход администратора</p>
-          <p className="mt-1 flex flex-wrap justify-center gap-x-4">
-            <code>{adminEmail}</code> <code>{adminPassword}</code>
-          </p>
-        </div>
-      )}
-
       <form
         key={register ? 'register' : 'login'}
         className="panel mt-6 space-y-4 text-left"
@@ -116,7 +116,7 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
             name="password"
             type="password" maxLength={128} disabled={pending}
             autoComplete={register ? 'new-password' : 'current-password'}
-            minLength={8}
+            minLength={register ? 15 : 8}
             aria-describedby={register ? 'password-hint' : undefined}
             className="field"
             required
@@ -125,7 +125,7 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
 
         {register && (
           <>
-            <p id="password-hint" className="-mt-2 text-sm text-muted">Минимум 8 символов.</p>
+            <p id="password-hint" className="-mt-2 text-sm text-muted">От 15 до 128 символов.</p>
             <label className="block">
               Повтори пароль
               <input
@@ -139,6 +139,11 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
               />
             </label>
             <label className="block">
+              Дата рождения
+              <input className="field" type="date" name="birthDate" autoComplete="bday" required disabled={pending} />
+              <span className="text-sm text-muted">18+ по московской дате. Изменить дату нельзя. Другим игрокам виден только возраст.</span>
+            </label>
+            <label className="block">
               Ссылка на Steam
               <input
                 name="steamUrl"
@@ -150,6 +155,15 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
                 required
               />
             </label>
+            <div className="flex items-start gap-2 text-sm">
+              <input className="mt-1" type="checkbox" name="terms" id="terms" required disabled={pending} />
+              <div>
+                <label htmlFor="terms">Принимаю </label>
+                <a className="text-accent underline" href={`/terms-${termsVersion}.html`} target="_blank" rel="noopener noreferrer">
+                  пользовательское соглашение (версия {termsVersion})
+                </a>
+              </div>
+            </div>
           </>
         )}
 

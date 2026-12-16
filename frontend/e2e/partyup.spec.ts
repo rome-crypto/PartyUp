@@ -25,9 +25,15 @@ async function register(page: Page, user: ReturnType<typeof player>) {
   await page.locator('[name=email]').fill(user.email)
   await page.locator('[name=password]').fill(user.password)
   await page.locator('[name=confirmPassword]').fill(user.password)
+  await page.locator('[name=birthDate]').fill('2000-01-01')
+  await page.locator('[name=terms]').check()
   await page.locator('[name=steamUrl]').fill(user.steam)
   await button(page, 'Зарегистрироваться').click()
 
+  await createProfile(page, user)
+}
+
+async function createProfile(page: Page, user: ReturnType<typeof player>) {
   await page.locator('[name=nickname]').fill(user.name)
   await page.locator('[name=region]').selectOption('СНГ')
   await page.locator('[name=language]').selectOption('Русский')
@@ -40,6 +46,7 @@ async function register(page: Page, user: ReturnType<typeof player>) {
   await page.reload()
   await expect(page.locator('[name=nickname]')).toHaveValue(user.name)
   await expect(page.locator('[name=mmr]')).toHaveValue('3200')
+  await expect(page.locator('[name=age], [name=birthDate]')).toHaveCount(0)
 }
 
 async function findPlayer(page: Page, name: string) {
@@ -49,7 +56,11 @@ async function findPlayer(page: Page, name: string) {
     return url.pathname.endsWith('/discovery') && url.searchParams.get('nickname') === name
   })
   await page.getByLabel('Никнейм').fill(name)
-  expect((await search).status()).toBe(200)
+  const response = await search
+  expect(response.status()).toBe(200)
+  const [profile] = await response.json()
+  expect(profile).not.toHaveProperty('birth_date')
+  await expect(card(page, name)).toContainText('Возраст · ' + profile.age)
   await expect(page.getByRole('article')).toHaveCount(1)
   await expect(card(page, name)).toBeVisible()
   await expect(page.locator('a[href*="steamcommunity.com"]')).toHaveCount(0)
@@ -68,6 +79,23 @@ test('Два игрока находят друг друга и управляю
   await test.step('Регистрация и восстановление анкет', async () => {
     await register(page, first)
     await register(other, second)
+  })
+
+  await test.step('Занятый Steam ID не заменяет профиль игрока', async () => {
+    await page.locator('[name=steamUrl]').fill(second.steam)
+    await button(page, 'Сохранить анкету').click()
+    await expect(page.getByRole('alert')).toContainText('Steam ID уже привязан')
+    await page.reload()
+    await expect(page.locator('[name=steamUrl]')).toHaveValue(first.steam)
+  })
+
+  await test.step('Обычный игрок не может открыть очередь жалоб', async () => {
+    await expect(button(page, 'Модерация')).toHaveCount(0)
+    const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem('partyup.session')!).token)
+    const response = await page.request.get('http://127.0.0.1:18029/api/v1/admin/reports', {
+      headers: { Authorization: 'Bearer ' + token },
+    })
+    expect(response.status()).toBe(403)
   })
 
   await test.step('До взаимного лайка ссылки нет у обоих игроков', async () => {
@@ -94,18 +122,21 @@ test('Два игрока находят друг друга и управляю
   await test.step('Жалоба остаётся после перезагрузки', async () => {
     const reason = 'Проверка жалобы на ' + second.name
     await card(page, second.name).getByRole('button', { name: /Пожаловаться/ }).click()
+    await page.getByLabel('Игрок указал чужой Steam ID').check()
     await page.getByPlaceholder('Опиши, что произошло').fill(reason)
     await button(page, 'Отправить жалобу').click()
     await button(page, 'Готово').click()
     await page.reload()
     await button(page, 'Мои жалобы').click()
-    await expect(page.getByRole('dialog')).toContainText(reason)
+    await expect(page.getByRole('dialog')).toContainText('Чужой Steam ID. ' + reason)
     await button(page, 'Закрыть').click()
   })
 
   await test.step('Блокировка скрывает совпадение и ссылку у обоих', async () => {
     await openLikes(page)
     await card(page, second.name).getByRole('button', { name: /Пожаловаться/ }).click()
+    await expect(page.getByText('Жалоба на рассмотрении')).toBeVisible()
+    await expect(button(page, 'Отправить жалобу')).toHaveCount(0)
     await button(page, 'Заблокировать игрока').click()
     await expect(page.getByText('Пока нет взаимных лайков.')).toBeVisible()
     await page.reload()
@@ -185,3 +216,57 @@ async function checkSession(page: Page, user: ReturnType<typeof player>) {
     expect(statuses).toEqual([422, 401, 403, 200, 429])
   })
 }
+
+test('Регистрация с 18 лет, удаление и повторная регистрация', async ({ page }) => {
+  const user = player()
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Moscow' })
+  const birthday = new Date(today + 'T00:00:00Z')
+  // Для 29 февраля берём последнюю дату февраля в нужном году.
+  const month = birthday.getUTCMonth()
+  birthday.setUTCFullYear(birthday.getUTCFullYear() - 18)
+  if (birthday.getUTCMonth() !== month) birthday.setUTCDate(0)
+  const adult = birthday.toISOString().slice(0, 10)
+  birthday.setUTCDate(birthday.getUTCDate() + 1)
+  const minor = birthday.toISOString().slice(0, 10)
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  await button(page, 'Нет аккаунта? Зарегистрироваться').click()
+  await page.locator('[name=email]').fill(user.email)
+  await page.locator('[name=password]').fill(user.password)
+  await page.locator('[name=confirmPassword]').fill(user.password)
+  await page.locator('[name=steamUrl]').fill(user.steam)
+  await page.locator('[name=birthDate]').fill(minor)
+  const registerButton = button(page, 'Зарегистрироваться')
+  const consent = page.locator('[name=terms]')
+  await registerButton.click()
+  expect(await consent.evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true)
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('link', { name: /соглашение/ }).click()
+  const terms = await popup
+  await expect(terms.getByRole('heading', { level: 1 })).toHaveText('Пользовательское соглашение')
+  await terms.close()
+  await consent.check()
+  await registerButton.click()
+  await expect(page.getByRole('alert')).toContainText('с 18')
+  await page.locator('[name=birthDate]').fill(adult)
+  const password = page.locator('[name=password]')
+  await password.fill(user.password.slice(0, 14))
+  await registerButton.click()
+  expect(await password.evaluate((input: HTMLInputElement) => input.validity.tooShort)).toBe(true)
+  await password.fill(user.password)
+  await registerButton.click()
+  await createProfile(page, user)
+  await expect(page.getByText('18', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await button(page, 'Удалить аккаунт').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Текущий пароль').fill('wrong-password')
+  await button(page, 'Удалить навсегда').click()
+  await expect(dialog.getByRole('alert')).toContainText('Неверный')
+  await dialog.getByLabel('Текущий пароль').fill(user.password)
+  await button(page, 'Удалить навсегда').click()
+  await expect(page.getByRole('status')).toContainText('Аккаунт удалён')
+  await register(page, user)
+})

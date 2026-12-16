@@ -124,7 +124,9 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
     let active = true
     setLoadError('')
     requestProfile(token, 'GET').then((result) => {
-      if (active) setProfile(result)
+      if (!active) return
+      setProfile(result)
+      if (result.preferences?.mic_required) setSearch({ ...initialSearch, microphone: 'true' })
     }).catch((error) => {
       if (!active) return
       if (error instanceof ApiError && error.status === 401) onExpired()
@@ -372,7 +374,7 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
             onExpired={onExpired}
             onSave={(saved) => {
               setProfile(saved)
-              setSearch(initialSearch)
+              setSearch({ ...initialSearch, microphone: saved.preferences?.mic_required ? 'true' : 'all' })
             }}
           >
             {profile && (

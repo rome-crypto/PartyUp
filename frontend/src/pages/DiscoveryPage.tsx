@@ -49,7 +49,7 @@ export default function DiscoveryPage({
     // Ждём паузу во вводе и игнорируем ответы для старых фильтров.
     const timer = window.setTimeout(async () => {
       try {
-        const result = await loadDiscovery(token, search, () => active)
+        const result = await loadDiscovery(token, search)
         if (!active) return
         setResults(result.players)
         setHasNext(result.hasNext)
@@ -153,9 +153,9 @@ export default function DiscoveryPage({
         <label className="control">
           <Mic />
           <select aria-label="Микрофон" value={search.microphone} onChange={(event) => changeFilter('microphone', event.target.value)}>
-            <option value="">{micRequired ? 'С микрофоном' : 'Микрофон · Все'}</option>
-            {!micRequired && <option value="yes">С микрофоном</option>}
-            <option value="no" disabled={micRequired}>Без микрофона</option>
+            <option value="all">Микрофон · Все</option>
+            <option value="true">С микрофоном</option>
+            <option value="false">Без микрофона</option>
           </select>
           <ChevronDown />
         </label>
@@ -167,7 +167,7 @@ export default function DiscoveryPage({
 
       {hasOldFilters && (
         <p className="mb-4 text-sm text-muted">
-          На поиск влияют старые настройки. {micRequired && 'Видны только игроки с микрофоном. '}
+          Сохранены старые настройки поиска. {micRequired && 'По умолчанию выбран поиск с микрофоном. '}
           В «Моей анкете» отметь «Сбросить старые настройки поиска» и сохрани анкету.
         </p>
       )}

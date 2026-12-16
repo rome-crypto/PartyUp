@@ -108,6 +108,12 @@ test('Два игрока находят друг друга и управляю
 
   await test.step('До взаимного лайка ссылки нет у обоих игроков', async () => {
     await findPlayer(page, second.name)
+    const microphone = page.getByLabel('Микрофон', { exact: true })
+    await microphone.selectOption('true')
+    await expect(page.getByText('По этим фильтрам никого не нашли.')).toBeVisible()
+    await microphone.selectOption('false')
+    await expect(card(page, second.name)).toBeVisible()
+    await microphone.selectOption('all')
     await button(page, 'Поставить лайк — ' + second.name).click()
     await button(page, 'Снять лайк — ' + second.name).click()
     await expect(button(page, 'Поставить лайк — ' + second.name)).toBeEnabled()

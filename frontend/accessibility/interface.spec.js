@@ -94,7 +94,7 @@ test('Микрофон, страницы и старые настройки по
     ...player, id: String(i), nickname: 'Игрок ' + i,
     has_microphone: i === 0 ? null : i >= 102,
   }))
-  const profile = { ...responses['profiles/me'], preferences: { mmr_max: 0, mic_required: false } }
+  const profile = { ...responses['profiles/me'], is_searching: false, preferences: { mmr_max: 0, mic_required: false } }
   await page.route('**/api/v1/**', route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -102,7 +102,9 @@ test('Микрофон, страницы и старые настройки по
     if (key === 'discovery') {
       const offset = Number(url.searchParams.get('offset'))
       const limit = Number(url.searchParams.get('limit'))
-      return route.fulfill({ json: profiles.slice(offset, offset + limit) })
+      const mic = url.searchParams.get('has_microphone')
+      const filtered = profiles.filter(item => mic === 'all' || String(item.has_microphone) === mic)
+      return route.fulfill({ json: filtered.slice(offset, offset + limit) })
     }
     if (key === 'profiles/me') {
       if (request.method() === 'PUT') Object.assign(profile, request.postDataJSON())
@@ -117,27 +119,45 @@ test('Микрофон, страницы и старые настройки по
   const button = name => page.getByRole('button', { name, exact: true })
   await button('Мои жалобы').waitFor()
   await button('Поиск').click()
-  await expect(page.getByText(/На поиск влияют/)).toBeVisible()
+  await expect(page.getByText(/Сохранены старые настройки/)).toBeVisible()
   await button('Моя анкета').click()
+  await expect(page.getByLabel('Ищу тиммейтов')).toHaveCount(0)
   await page.locator('[name=bio]').fill('Новое описание')
   await button('Сохранить анкету').click()
   await expect(page.getByText('Анкета сохранена.')).toBeVisible()
+  expect(profile.is_searching).toBe(false)
   expect(profile.preferences.mmr_max).toBe(0)
   await page.getByLabel('Сбросить старые настройки поиска').check()
   await button('Сохранить анкету').click()
   await expect(page.getByText('Анкета сохранена.')).toBeVisible()
   expect(profile.preferences.mmr_max).toBeNull()
   await button('Поиск').click()
-  await expect(page.getByText(/На поиск влияют/)).toHaveCount(0)
+  await expect(page.getByText(/Сохранены старые настройки/)).toHaveCount(0)
   const mic = page.getByRole('combobox', { name: 'Микрофон' })
   const names = page.locator('article h3')
   await mic.selectOption({ label: 'С микрофоном' })
   await expect(names.first()).toHaveText('Игрок 102')
   await expect(names).toHaveCount(12)
+  const next = page.waitForRequest('**/discovery?*')
   await button('Далее').click()
+  const params = new URL((await next).url()).searchParams
+  expect(params.get('has_microphone')).toBe('true')
+  expect(params.get('offset')).toBe('12')
+  expect(params.get('limit')).toBe('13')
   await expect(names).toHaveText(['Игрок 114'])
   await mic.selectOption({ label: 'Без микрофона' })
   await expect(names.first()).toHaveText('Игрок 1')
   await button('Сбросить фильтры').click()
+  await expect(names.first()).toHaveText('Игрок 0')
+
+  profile.preferences = { mic_required: true }
+  await page.reload()
+  await button('Мои жалобы').waitFor()
+  await button('Поиск').click()
+  await expect(mic).toHaveValue('true')
+  await expect(names.first()).toHaveText('Игрок 102')
+  await mic.selectOption('false')
+  await expect(names.first()).toHaveText('Игрок 1')
+  await mic.selectOption('all')
   await expect(names.first()).toHaveText('Игрок 0')
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Heart, LogOut, Search, UserRound } from 'lucide-react'
 import { initialSearch, loadConnections } from '../features/discovery/loadPlayers'
 import MyReports from '../features/reports/MyReports'
@@ -145,6 +145,8 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
   const [historyLoading, setHistoryLoading] = useState(true)
   const [historyError, setHistoryError] = useState('')
   const [playersError, setPlayersError] = useState('')
+  const unlikeDialog = useRef<HTMLDialogElement>(null)
+  const [unlikeTarget, setUnlikeTarget] = useState<Player | null>(null)
   const [likePending, setLikePending] = useState(false)
   const [likeError, setLikeError] = useState('')
 
@@ -234,13 +236,35 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
     setPage('likes')
   }
 
-  async function sendLike(id: string) {
-    if (likePending || likedIds.includes(id)) return
+  async function toggleLike(id: string, confirmed = false) {
+    if (likePending) return
     setLikePending(true)
     setLikeError('')
     try {
-      const result = await apiRequest<{ liked: boolean }>('/matches/likes/' + id, { token, method: 'POST' })
-      if (!result?.liked) throw new Error('Сервер не подтвердил лайк.')
+      const path = '/matches/likes/' + id
+      if (confirmed || likedIds.includes(id)) {
+        if (!confirmed) {
+          let partner = matches.find((player) => player.id === id)
+          if (!partner) {
+            // Пока карточка была открыта, игрок мог ответить взаимностью.
+            const current = await apiRequest<{ partner_profile_id: string }[]>('/matches', { token })
+            if (!current) throw new Error('Не удалось проверить мэтч.')
+            if (current.some((match) => match.partner_profile_id === id)) {
+              partner = outgoing.find((player) => player.id === id)
+            }
+          }
+          if (partner) {
+            setUnlikeTarget(partner)
+            unlikeDialog.current?.showModal()
+            return
+          }
+        }
+        await apiRequest(path, { token, method: 'DELETE' })
+        unlikeDialog.current?.close()
+      } else {
+        const result = await apiRequest<{ liked: boolean }>(path, { token, method: 'POST' })
+        if (!result?.liked) throw new Error('Сервер не подтвердил лайк.')
+      }
       setLists(undefined)
       setRefresh((value) => value + 1)
     } catch (error) {
@@ -300,7 +324,7 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
             ) : <p role="status">Загружаем игроков…</p>}
         </main>
       )}
-      {page !== 'profile' && page !== 'admin' && likeError && <p role="alert" className="wrapper text-orange-300">{likeError}</p>}
+      {page !== 'profile' && page !== 'admin' && !unlikeTarget && likeError && <p role="alert" className="wrapper text-orange-300">{likeError}</p>}
       {page === 'discovery' && listsReady && (
         <DiscoveryPage
           token={token}
@@ -311,7 +335,7 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
           likedIds={likedIds}
           matches={matches}
           likePending={likePending}
-          onLike={sendLike}
+          onLike={toggleLike}
           onReport={(player) => {
             setNames((previous) => ({ ...previous, [player.id]: player.nickname }))
             setReportTarget(player)
@@ -324,7 +348,7 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
           matches={matches}
           outgoingLikes={outgoing}
           likePending={likePending}
-          onLike={sendLike}
+          onLike={toggleLike}
           onReport={setReportTarget}
           onOpenSearch={() => setPage('discovery')}
         />
@@ -365,6 +389,23 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
         )
       )}
       {page === 'profile' && <DeleteAccount token={token} onDeleted={onDeleted} onExpired={onExpired} />}
+      <dialog ref={unlikeDialog} aria-labelledby="unlike-title"
+        className="panel m-auto w-[92%] max-w-md space-y-4 text-zinc-50 backdrop:bg-black/70"
+        onCancel={(event) => { if (likePending) event.preventDefault() }}
+        onClose={() => {
+          setUnlikeTarget(null)
+          setLikeError('')
+        }}>
+        <h2 id="unlike-title" className="wrap-anywhere">Разорвать мэтч с {unlikeTarget?.nickname}?</h2>
+        <p>Если снять лайк, мэтч исчезнет. Вы оба перестанете видеть ссылки друг друга на Steam в PartyUp.</p>
+        <p className="text-sm text-muted">Данные в Steam останутся без изменений.</p>
+        {likeError && <p role="alert" className="text-orange-300">{likeError}</p>}
+        <div className="flex flex-wrap gap-3">
+          <button className="secondary" disabled={likePending} onClick={() => unlikeDialog.current?.close()}>Отмена</button>
+          <button className="primary" disabled={likePending}
+            onClick={() => unlikeTarget && toggleLike(unlikeTarget.id, true)}>Снять лайк</button>
+        </div>
+      </dialog>
       {reportTarget && (
         <ReportDialog
           nickname={reportTarget.nickname}

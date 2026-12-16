@@ -94,7 +94,7 @@ test('Микрофон, страницы и старые настройки по
     ...player, id: String(i), nickname: 'Игрок ' + i,
     has_microphone: i === 0 ? null : i >= 102,
   }))
-  const profile = { ...responses['profiles/me'], preferences: { mmr_max: 0, mic_required: false } }
+  const profile = { ...responses['profiles/me'], is_searching: false, preferences: { mmr_max: 0, mic_required: false } }
   await page.route('**/api/v1/**', route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -121,9 +121,11 @@ test('Микрофон, страницы и старые настройки по
   await button('Поиск').click()
   await expect(page.getByText(/Сохранены старые настройки/)).toBeVisible()
   await button('Моя анкета').click()
+  await expect(page.getByLabel('Ищу тиммейтов')).toHaveCount(0)
   await page.locator('[name=bio]').fill('Новое описание')
   await button('Сохранить анкету').click()
   await expect(page.getByText('Анкета сохранена.')).toBeVisible()
+  expect(profile.is_searching).toBe(false)
   expect(profile.preferences.mmr_max).toBe(0)
   await page.getByLabel('Сбросить старые настройки поиска').check()
   await button('Сохранить анкету').click()

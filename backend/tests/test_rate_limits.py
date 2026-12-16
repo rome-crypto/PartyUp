@@ -113,7 +113,8 @@ def test_operation_budgets_and_shared_account_limit(monkeypatch) -> None:
         client.headers["Authorization"] = f"Bearer {token}"
         try:
             url = "/api/v1/profiles/me"
-            assert client.post(url, json={"nickname": "test"}).status_code == 201
+            profile = {"nickname": "test", "steam_id": uuid4().hex}
+            assert client.post(url, json=profile).status_code == 201
             assert client.put(url, json={"nickname": "new"}).status_code == 429
             assert client.get("/api/v1/discovery").status_code == 200
             assert client.get("/api/v1/discovery").status_code == 429
@@ -123,7 +124,8 @@ def test_operation_budgets_and_shared_account_limit(monkeypatch) -> None:
             assert client.get("/api/v1/accounts/me").status_code == 429
         finally:
             monkeypatch.setattr(settings.limits, "account", 300)
-            assert client.delete("/api/v1/accounts/me").status_code == 204
+            password = {"password": payload["password"]}
+            assert client.request("DELETE", "/api/v1/accounts/me", json=password).status_code == 204
 
 
 def _solve(detail: dict) -> dict:
@@ -188,7 +190,12 @@ def test_login_risk_across_ips_and_reset_after_success(caplog) -> None:
         assert second["bits"] > first["bits"]
         assert client.post(login, json={**good, "proof": _solve(second)}).status_code == 200
         token = client.post(login, json=good).json()["access_token"]
-        client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+        client.request(
+            "DELETE",
+            "/api/v1/accounts/me",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"password": good["password"]},
+        )
     assert email not in caplog.text.lower()
     assert bad["password"] not in caplog.text
 
@@ -251,5 +258,10 @@ def test_registration_rate_limit_rejects_excess_requests() -> None:
         assert int(responses[5].headers["Retry-After"]) > 0
     finally:
         for token in tokens:
-            client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+            client.request(
+                "DELETE",
+                "/api/v1/accounts/me",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"password": "correct-horse-battery-staple"},
+            )
         client.__exit__(None, None, None)

@@ -13,6 +13,17 @@ from app.modules.accounts import age
 
 REGISTRATION = {"birth_date": "2000-01-01", "terms_version": "1.0", "terms_accepted": True}
 
+PASSWORD = {"password": "correct-horse-battery-staple"}
+
+
+def delete_user(client, token):
+    return client.request(
+        "DELETE",
+        "/api/v1/accounts/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json=PASSWORD,
+    )
+
 
 def _unique_test_ip(suffix: str) -> str:
     return f"2001:db8:{':'.join(suffix[index : index + 4] for index in range(0, 24, 4))}"
@@ -53,7 +64,10 @@ def test_registration_and_public_age(monkeypatch) -> None:
         assert response.json()["expires_in"] == 86400
         headers = {"Authorization": f"Bearer {response.json()['access_token']}"}
         profile = "/api/v1/profiles/me"
-        created = client.post(profile, headers=headers, json={"nickname": "Birthday"})
+        created = client.post(
+            profile, headers=headers, json={"nickname": "Birthday", "steam_id": uuid4().hex}
+        )
+        assert created.status_code == 201
         assert created.json()["age"] == 18
         for change in ({"age": 21}, {"birth_date": "2000-01-01"}):
             assert client.put(profile, headers=headers, json=change).status_code == 422
@@ -163,6 +177,7 @@ def test_core_user_journey() -> None:
             headers=headers_c,
             json={
                 "nickname": "Player C",
+                "steam_id": uuid4().hex,
                 "mmr": 2800,
                 "region": "NA",
                 "language": "Russian",
@@ -174,6 +189,7 @@ def test_core_user_journey() -> None:
             headers=headers_d,
             json={
                 "nickname": "Player D",
+                "steam_id": uuid4().hex,
                 "mmr": 3100,
                 "region": "NA",
                 "language": "Russian",
@@ -352,14 +368,14 @@ def test_core_user_journey() -> None:
                 headers=headers_a,
                 json={"profile_id": profile_b_id, "reason": f"Test report {index}"},
             )
-            assert report.status_code == 201, report.text
+            assert report.status_code == (201 if index == 0 else 409), report.text
         rate_limited_report = client.post(
             "/api/v1/reports",
             headers=headers_a,
             json={"profile_id": profile_b_id, "reason": "One more report"},
         )
         assert rate_limited_report.status_code == 429
-        assert len(client.get("/api/v1/reports/mine", headers=headers_a).json()) == 5
+        assert len(client.get("/api/v1/reports/mine", headers=headers_a).json()) == 1
 
         blocked = client.put(f"/api/v1/blocks/{profile_b_id}", headers=headers_a)
         assert blocked.status_code == 204
@@ -378,14 +394,11 @@ def test_core_user_journey() -> None:
             json={"email": users[0][0], "password": "correct-horse-battery-staple"},
         )
         assert relogin.status_code == 200
-        cleanup = client.delete(
-            "/api/v1/accounts/me",
-            headers={"Authorization": f"Bearer {relogin.json()['access_token']}"},
-        )
+        cleanup = delete_user(client, relogin.json()["access_token"])
         assert cleanup.status_code == 204
     finally:
         for _, token in users:
-            client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+            delete_user(client, token)
         client.__exit__(None, None, None)
 
 
@@ -431,24 +444,31 @@ def test_duplicate_steam_id_returns_conflict_on_create_and_update() -> None:
         assert duplicate_create.status_code == 409, duplicate_create.text
         assert duplicate_create.json()["detail"] == "Steam ID is already linked to another profile"
 
-        contender_profile = client.post(
+        missing = client.post(
             "/api/v1/profiles/me", headers=headers_b, json={"nickname": "Steam contender"}
+        )
+        assert missing.status_code == 422
+        contender_profile = client.post(
+            "/api/v1/profiles/me",
+            headers=headers_b,
+            json={"nickname": "Steam contender", "steam_id": suffix},
         )
         assert contender_profile.status_code == 201, contender_profile.text
 
         duplicate_update = client.put(
             "/api/v1/profiles/me",
             headers=headers_b,
-            json={"steam_id": "76561198000000001"},
+            json={"steam_id": "76561198000000001", "role_codes": ["mid"]},
         )
         assert duplicate_update.status_code == 409, duplicate_update.text
         assert duplicate_update.json()["detail"] == "Steam ID is already linked to another profile"
         unchanged_profile = client.get("/api/v1/profiles/me", headers=headers_b)
         assert unchanged_profile.status_code == 200
-        assert unchanged_profile.json()["steam_id"] is None
+        assert unchanged_profile.json()["steam_id"] == suffix
+        assert unchanged_profile.json()["preferred_roles"] == []
     finally:
         for token in tokens:
-            client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+            delete_user(client, token)
         client.__exit__(None, None, None)
 
 
@@ -481,12 +501,12 @@ def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> No
         profile_a = client.post(
             "/api/v1/profiles/me",
             headers=headers_a,
-            json={"nickname": "Parallel A"},
+            json={"nickname": "Parallel A", "steam_id": uuid4().hex},
         )
         profile_b = client.post(
             "/api/v1/profiles/me",
             headers=headers_b,
-            json={"nickname": "Parallel B"},
+            json={"nickname": "Parallel B", "steam_id": uuid4().hex},
         )
         assert profile_a.status_code == 201, profile_a.text
         assert profile_b.status_code == 201, profile_b.text
@@ -534,10 +554,7 @@ def test_concurrent_reciprocal_likes_create_match_and_enforce_chat_limit() -> No
         assert statuses.count(429) == 1
     finally:
         for token in tokens:
-            client.delete(
-                "/api/v1/accounts/me",
-                headers={"Authorization": f"Bearer {token}"},
-            )
+            delete_user(client, token)
         client.__exit__(None, None, None)
 
 
@@ -565,10 +582,14 @@ def test_chat_cursor_pages_messages_with_identical_timestamps() -> None:
         _, headers_a = register("cursor-a")
         _, headers_b = register("cursor-b")
         profile_a = client.post(
-            "/api/v1/profiles/me", headers=headers_a, json={"nickname": "Cursor A"}
+            "/api/v1/profiles/me",
+            headers=headers_a,
+            json={"nickname": "Cursor A", "steam_id": uuid4().hex},
         )
         profile_b = client.post(
-            "/api/v1/profiles/me", headers=headers_b, json={"nickname": "Cursor B"}
+            "/api/v1/profiles/me",
+            headers=headers_b,
+            json={"nickname": "Cursor B", "steam_id": uuid4().hex},
         )
         assert profile_a.status_code == 201, profile_a.text
         assert profile_b.status_code == 201, profile_b.text
@@ -641,5 +662,5 @@ def test_chat_cursor_pages_messages_with_identical_timestamps() -> None:
         assert obsolete_cursor.status_code == 422
     finally:
         for token in tokens:
-            client.delete("/api/v1/accounts/me", headers={"Authorization": f"Bearer {token}"})
+            delete_user(client, token)
         client.__exit__(None, None, None)

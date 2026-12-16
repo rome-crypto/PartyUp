@@ -38,6 +38,7 @@ class User(Base):
     birth_date: Mapped[date | None]
     terms_version: Mapped[str | None] = mapped_column(String(32))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    role: Mapped[str] = mapped_column(String(16), server_default="user")
 
     is_active: Mapped[bool] = mapped_column(
         Boolean,

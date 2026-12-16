@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: partyup-demo
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: off
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: RENDER_DB_URL
+        fromDatabase:
+          name: partyup-db
+          property: connectionString
+
+databases:
+  - name: partyup-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: []

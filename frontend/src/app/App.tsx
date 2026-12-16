@@ -10,7 +10,7 @@ import AuthPage from '../pages/AuthPage'
 import DiscoveryPage from '../pages/DiscoveryPage'
 import LikesPage from '../pages/LikesPage'
 import ProfilePage from '../pages/ProfilePage'
-import { profileError, requestProfile } from '../features/profile/profile'
+import { hasSavedFilters, profileError, requestProfile } from '../features/profile/profile'
 import type { Profile } from '../features/profile/profile'
 import DeleteAccount from '../features/auth/DeleteAccount'
 import { logout, restoreSession } from '../features/auth/auth'
@@ -331,7 +331,8 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
           search={search}
           onSearch={setSearch}
           onExpired={onExpired}
-          hasOldFilters={Object.values(profile?.preferences ?? {}).some(Boolean)}
+          hasOldFilters={hasSavedFilters(profile)}
+          micRequired={profile?.preferences?.mic_required ?? false}
           likedIds={likedIds}
           matches={matches}
           likePending={likePending}

@@ -79,7 +79,6 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
         mmr: rating,
         role_codes: sameRoles ? undefined : codes,
         language: readField('language'),
-        play_style: readField('playStyle') || null,
         has_microphone: profile?.has_microphone === null && !micChanged ? null : data.has('hasMicrophone'),
         is_searching: profile?.is_searching ?? true,
         preferences: data.has('resetFilters') ? {
@@ -186,17 +185,13 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
                 {validMmr ? <RankMedal mmr={rating} /> : <p className="text-sm text-muted">Укажи MMR</p>}
               </div>
             </div>
-            <label>
+            <label className="sm:col-span-2">
               Язык общения
               <select name="language" className="field" defaultValue={profile?.language ?? ''} required>
                 <option value="">Выбери язык</option>
                 {profile?.language && !languages.includes(profile.language) && <option>{profile.language}</option>}
                 {languages.map((language) => <option key={language}>{language}</option>)}
               </select>
-            </label>
-            <label>
-              Стиль игры
-              <input name="playStyle" className="field" placeholder="Например, игра через командные драки" defaultValue={profile?.play_style ?? ''} maxLength={100} />
             </label>
           </div>
 

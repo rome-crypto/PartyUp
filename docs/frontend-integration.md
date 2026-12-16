@@ -80,7 +80,6 @@ Frontend использует camelCase и отображаемые значен
 | `mmr` | `mmr` | Совпадает; обе стороны ожидают целое неотрицательное число. |
 | `positions` | `role_codes` / `preferred_roles` | Форма сопоставляет русские подписи с кодами позиций, backend принимает коды `carry`, `mid`, `offlane`, `soft_support`, `hard_support` и возвращает объекты `{code, name}`. |
 | `language` | `language` | Значения frontend — `Русский` и `Английский`; backend фильтрует точным совпадением. |
-| `playStyle` | `play_style` | Различается имя JSON-поля; лимит 100 символов совпадает. |
 | `looking` | `is_searching` | Различается имя JSON-поля. |
 | `hasMicrophone` | `has_microphone` | Сохранять `null` («не указано») отдельно от `false` («нет»), в том числе при редактировании других полей. |
 | вычисленная медаль | `rank` | Frontend рассчитывает медаль из MMR через `getRankMedal`; не отправлять вычисленное значение как источник истины. |

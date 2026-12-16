@@ -25,7 +25,6 @@ type ProfileFields = {
   bio: string | null
   mmr: number | null
   language: string | null
-  play_style: string | null
   has_microphone: boolean | null
   is_searching: boolean
   preferences?: Preferences | null

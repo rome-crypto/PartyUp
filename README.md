@@ -72,6 +72,7 @@ npm run dev
 - [Сценарии Playwright и доступность](frontend/e2e/README.md)
 - [Архитектура](docs/architecture.md) и [модель данных](docs/data-model.md)
 - [Глоссарий](GLOSSARY.md), [инженерные соглашения](AGENTS.md), [правила frontend](frontend/AGENTS.md) и [навыки агентной разработки](.agents/skills/README.md)
+- [Юридические документы](docs/legal/README.md) — соглашение, лицензия и материалы для согласования.
 
 ## Команда и зоны ответственности
 

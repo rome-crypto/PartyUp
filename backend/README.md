@@ -1,5 +1,7 @@
 # Backend
 
+[README проекта](../README.md) · [Вики проекта](../docs/README.md) · [HTTP API](../docs/api.md)
+
 ## Local API and PostgreSQL
 
 1. Copy .env.example to .env and set POSTGRES_PASSWORD and JWT_SECRET_KEY to separate random values. The template intentionally leaves both blank; Compose will fail until they are set. `openssl rand -hex 32` generates a suitable value for each.

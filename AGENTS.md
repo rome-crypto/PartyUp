@@ -1,5 +1,7 @@
 # PartyUp
 
+[README проекта](README.md) · [Вики проекта](docs/README.md) · [Каталог навыков](.agents/skills/README.md)
+
 PartyUp — сайт для поиска тиммейтов в Dota 2. Эти правила действуют во всём проекте.
 
 ## Код

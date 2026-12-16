@@ -1,0 +1,13 @@
+**
+!frontend/src/**
+!frontend/public/**
+!frontend/*.json
+!frontend/vite.config.ts
+!frontend/index.html
+!backend/app/**
+!backend/migrations/**
+!backend/alembic.ini
+!backend/pyproject.toml
+!deploy/**
+**/__pycache__/
+**/.env*

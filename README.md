@@ -32,6 +32,36 @@ Frontend — React SPA с авторизацией, анкетами, поиск
 
 Архитектура — модульный монолит в одном репозитории. Обзор модулей, модели данных, API и команды разработки собраны в [вики проекта](docs/README.md).
 
+## Запуск всего проекта
+
+Подготовьте `backend/.env` по инструкции ниже. Из корня репозитория в Docker Compose 2.24.4 или новее:
+
+```bash
+docker compose --env-file backend/.env up --build --wait
+```
+
+Откройте [PartyUp](http://127.0.0.1:8080/) и [проверку API](http://127.0.0.1:8080/api/v1/health). Nginx передаёт `/api/` в FastAPI. PostgreSQL и API доступны только внутри сети Compose. Для остановки выполните `docker compose --env-file backend/.env down`. У запуска из корня свой том PostgreSQL.
+
+### Демонстрация и мониторинг
+
+После слияния в `main` создайте в Render новый Blueprint из `render.yaml` и подключите репозиторий. Blueprint создаёт PostgreSQL и один веб-сервис для SPA и API. При старте применяются миграции. Последующие публикации из `main` запускаются после успешных проверок GitHub (`checksPass`).
+
+В GitHub → Settings → Secrets and variables → Actions → Variables задайте `PARTYUP_URL` — HTTPS-адрес сервиса без `/api`. Запустите Actions → Availability → Run workflow. После слияния в основную ветку проверка страницы и `/api/v1/health` также выполняется каждые полчаса. При ошибке падает workflow; уведомления настраиваются в GitHub Actions. Без переменной проверка пропускается.
+
+### Нагрузка и восстановление PostgreSQL
+
+Только на отдельном тестовом запуске Compose с обычными лимитами выполните `python ops/load.py`. Создаются две анкеты. Четыре потока выполняют 60 поисков и проверяют содержимое ответов, затем ожидается 429 с `Retry-After`. Скрипт выводит пропускную способность и p95. Для повторного запуска учитывайте минутный лимит регистрации.
+
+Для копирования нужны `pg_dump`, `pg_restore`, `psql` и `createdb` соответствующей версии, а также доступ к PostgreSQL. В Bash задайте `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`; пароль храните в файле паролей PostgreSQL. Пример для отдельного экземпляра из инструкции Playwright:
+
+```bash
+export PGHOST=127.0.0.1 PGPORT=55429 PGUSER=partyup PGDATABASE=partyup_e2e
+archive=$(sh ops/postgres.sh backup "$HOME/partyup-backups")
+sh ops/postgres.sh restore "$archive" partyup_restored
+```
+
+Восстановление требует права создания баз и работает только для нового имени. После него сравните версию миграции и данные с исходной базой. Архив содержит данные пользователей, храните его вне репозитория. В CI проверка Compose создаёт и восстанавливает тестовый архив внутри временного контейнера.
+
 ## Быстрый запуск backend
 
 Нужны Docker с Compose и Git.
@@ -103,7 +133,7 @@ ruff format --check .
 pytest -v
 ~~~
 
-Тестовая конфигурация CI описана в .github/workflows/backend-ci.yml. Frontend workflow устанавливает зависимости и проверяет production-сборку. Сквозная проверка запускается отдельно командой `npm run test:e2e` из `frontend/`.
+В `.github/workflows/` находятся проверки backend, production-сборки frontend, запуска всего проекта через Compose и тесты Playwright в Chrome, Firefox и Edge. Локально сквозная проверка запускается командой `npm run test:e2e` из `frontend/` с отдельной тестовой базой.
 
 ## Документация
 

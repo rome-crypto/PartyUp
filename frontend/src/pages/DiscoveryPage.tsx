@@ -1,5 +1,5 @@
-import { ArrowDownUp, ChevronDown, Globe2, Languages, Mic, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Globe2, Languages, Mic, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
 import { initialSearch, loadDiscovery } from '../features/discovery/loadPlayers'
 import { roleCodes } from '../features/profile/profile'
 import { ApiError } from '../shared/api/client'
@@ -26,7 +26,7 @@ export default function DiscoveryPage({
 }: Props) {
   const { nickname, role, region, language, minMmr, maxMmr, sort, page } = search
   const [results, setResults] = useState<Player[]>([])
-  const [hasNext, setHasNext] = useState(false)
+  const [pagesAhead, setPagesAhead] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -52,7 +52,7 @@ export default function DiscoveryPage({
         const result = await loadDiscovery(token, search)
         if (!active) return
         setResults(result.players)
-        setHasNext(result.hasNext)
+        setPagesAhead(result.pagesAhead)
       } catch (error) {
         if (!active) return
         if (error instanceof ApiError && error.status === 401) onExpired()
@@ -74,6 +74,11 @@ export default function DiscoveryPage({
 
   function resetFilters() {
     onSearch(initialSearch)
+  }
+
+  const pageNumbers = [1]
+  for (let number = Math.max(2, page - 1); number <= page + pagesAhead; number++) {
+    pageNumbers.push(number)
   }
 
   function changePage(next: number) {
@@ -219,11 +224,30 @@ export default function DiscoveryPage({
             <button type="button" onClick={resetFilters} className="primary">Сбросить фильтры</button>
           </div>
         )}
-        {!loading && !error && (page > 1 || hasNext) && (
-          <nav aria-label="Страницы поиска" className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button className="secondary disabled:opacity-50" disabled={page === 1} onClick={() => changePage(page - 1)}>Назад</button>
-            <span className="text-sm" aria-current="page">Страница {page}</span>
-            <button className="secondary disabled:opacity-50" disabled={!hasNext} onClick={() => changePage(page + 1)}>Далее</button>
+        {!loading && !error && (page > 1 || pagesAhead > 0) && (
+          <nav aria-label="Страницы поиска" className="mt-6 flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+            <button className="secondary px-1.5 disabled:opacity-50 sm:px-4" aria-label="Назад" disabled={page === 1} onClick={() => changePage(page - 1)}>
+              <ChevronLeft size={16} />
+              <span className="hidden sm:inline">Назад</span>
+            </button>
+            {pageNumbers.map((number) => (
+              <Fragment key={number}>
+                {number === page - 1 && page > 3 && <span aria-hidden="true" className="text-muted">…</span>}
+                <button
+                  className="secondary min-w-8 px-1 aria-[current=page]:bg-accent aria-[current=page]:text-black sm:min-w-10"
+                  aria-label={`Страница ${number}`}
+                  aria-current={number === page ? 'page' : undefined}
+                  disabled={number === page}
+                  onClick={() => changePage(number)}
+                >
+                  {number}
+                </button>
+              </Fragment>
+            ))}
+            <button className="secondary px-1.5 disabled:opacity-50 sm:px-4" aria-label="Далее" disabled={!pagesAhead} onClick={() => changePage(page + 1)}>
+              <span className="hidden sm:inline">Далее</span>
+              <ChevronRight size={16} />
+            </button>
           </nav>
         )}
       </section>

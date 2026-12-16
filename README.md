@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/PartyUp-640x320.png" alt="PartyUp" width="640">
+  <img width="1774" height="887" alt="изображение" src="https://github.com/user-attachments/assets/d61894f6-b482-49c3-ad94-55eb47aa6d1a" />
 </p>
 
 # PartyUp

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { languages, positions, regions } from '../shared/profileOptions'
+import { languages, MAX_MMR, positions, regions } from '../shared/profileOptions'
 import { steamLink, steamProfileError, steamProfileLink } from '../shared/steamProfile'
 import type { ReactNode } from 'react'
 import RankMedal from '../shared/ui/RankMedal'
@@ -21,12 +21,11 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
   const [saving, setSaving] = useState(false)
   const [failedAvatar, setFailedAvatar] = useState('')
   const [micChanged, setMicChanged] = useState(false)
-  const preferences = profile?.preferences
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
   const [mmr, setMmr] = useState(profile?.mmr?.toString() ?? '')
   const rating = Number(mmr)
-  const validMmr = mmr !== '' && Number.isInteger(rating) && rating >= 0
+  const validMmr = mmr !== '' && Number.isInteger(rating) && rating >= 0 && rating <= MAX_MMR
 
   function clearMessage() {
     setError('')
@@ -44,13 +43,6 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
     }
 
     const nickname = readField('nickname')
-    function numberField(name: string) {
-      const value = readField(name)
-      return value === '' ? null : Number(value)
-    }
-
-    const min = numberField('mmr_min')
-    const max = numberField('mmr_max')
     const steamUrl = readField('steamUrl')
     const selectedPositions = positions.filter((position) => data.getAll('positions').includes(position))
 
@@ -63,16 +55,11 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
       return
     }
     if (!validMmr) {
-      setError('Укажи MMR целым числом от 0.')
+      setError('Укажи MMR целым числом от 0 до 15 000.')
       return
     }
     if (selectedPositions.length === 0) {
       setError('Выбери хотя бы одну игровую позицию.')
-      return
-    }
-
-    if (min !== null && max !== null && min > max) {
-      setError('Минимальный MMR не может быть больше максимального.')
       return
     }
 
@@ -95,12 +82,13 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
         play_style: readField('playStyle') || null,
         has_microphone: profile?.has_microphone === null && !micChanged ? null : data.has('hasMicrophone'),
         is_searching: data.has('looking'),
+        // Пустые фильтры поиска иначе используют старые настройки анкеты.
         preferences: {
-          mmr_min: min,
-          mmr_max: max,
-          preferred_region: readField('preferred_region') || null,
-          preferred_language: readField('preferred_language') || null,
-          mic_required: data.has('mic_required'),
+          mmr_min: null,
+          mmr_max: null,
+          preferred_region: null,
+          preferred_language: null,
+          mic_required: false,
         },
       })
       onSave(result)
@@ -176,7 +164,7 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
 
         <fieldset disabled={saving} className="panel min-w-0">
           <legend className="px-2 text-lg font-extrabold">Игровой профиль</legend>
-          <p id="rank-hint" className="mb-4 text-sm text-muted">Медаль рассчитывается по MMR автоматически.</p>
+          <p id="rank-hint" className="mb-4 text-sm text-muted">MMR от 0 до 15 000. Медаль рассчитывается по MMR автоматически.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label>
               MMR
@@ -184,6 +172,7 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
                 name="mmr"
                 type="number"
                 min={0}
+                max={MAX_MMR}
                 step={1}
                 aria-describedby="rank-hint"
                 className="field"
@@ -231,32 +220,6 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
           <label className="mt-4 flex items-center gap-2">
             <input type="checkbox" name="looking" defaultChecked={profile?.is_searching ?? true} />
             Ищу тиммейтов
-          </label>
-        </fieldset>
-
-        <fieldset disabled={saving} className="panel min-w-0">
-          <legend className="px-2 text-lg font-extrabold">Кого ищу</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label>
-              MMR от
-              <input name="mmr_min" type="number" min={0} className="field" defaultValue={preferences?.mmr_min ?? ''} />
-            </label>
-            <label>
-              MMR до
-              <input name="mmr_max" type="number" min={0} className="field" defaultValue={preferences?.mmr_max ?? ''} />
-            </label>
-            <label>
-              Предпочитаемый регион
-              <input name="preferred_region" className="field" maxLength={32} placeholder="Любой" defaultValue={preferences?.preferred_region ?? ''} />
-            </label>
-            <label>
-              Предпочитаемый язык
-              <input name="preferred_language" className="field" maxLength={16} placeholder="Любой" defaultValue={preferences?.preferred_language ?? ''} />
-            </label>
-          </div>
-          <label className="mt-4 flex items-center gap-2">
-            <input name="mic_required" type="checkbox" defaultChecked={preferences?.mic_required} />
-            Только с микрофоном
           </label>
         </fieldset>
 

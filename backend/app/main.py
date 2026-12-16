@@ -1,8 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router as api_router
 from app.core.config import settings
@@ -35,6 +37,15 @@ app.add_middleware(
 app.add_middleware(RequestLimits)
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    # При пропущенном поле input может содержать всё тело запроса вместе с паролем.
+    detail = [
+        {"loc": error["loc"], "type": error["type"], "msg": error["msg"]} for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.get("/", tags=["Root"])

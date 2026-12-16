@@ -28,12 +28,18 @@ type ProfileFields = {
   play_style: string | null
   has_microphone: boolean | null
   is_searching: boolean
-  preferences: Preferences | null
+  preferences?: Preferences | null
 }
 
 export type Profile = ProfileFields & {
   age: number | null
   preferred_roles: { code: string; name: string }[]
+}
+
+export function hasSavedFilters(profile?: Profile | null) {
+  const filters = profile?.preferences
+  return Boolean(filters && (filters.mmr_min != null || filters.mmr_max != null ||
+    filters.preferred_region || filters.preferred_language || filters.mic_required))
 }
 
 export async function requestProfile(token: string, method: 'GET' | 'POST' | 'PUT', body?: ProfileFields & { role_codes?: string[] }) {

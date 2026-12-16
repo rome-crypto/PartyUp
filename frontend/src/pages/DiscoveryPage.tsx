@@ -1,4 +1,4 @@
-import { ArrowDownUp, ChevronDown, Globe2, Languages, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, Globe2, Languages, Mic, RotateCcw, Search, SearchX, Swords } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { initialSearch, loadDiscovery } from '../features/discovery/loadPlayers'
 import { roleCodes } from '../features/profile/profile'
@@ -13,6 +13,7 @@ type Props = {
   onSearch: (search: typeof initialSearch) => void
   onExpired: () => void
   hasOldFilters: boolean
+  micRequired: boolean
   likedIds: string[]
   matches: Player[]
   likePending: boolean
@@ -21,7 +22,7 @@ type Props = {
 }
 
 export default function DiscoveryPage({
-  token, search, onSearch, onExpired, hasOldFilters, likedIds, matches, likePending, onLike, onReport,
+  token, search, onSearch, onExpired, hasOldFilters, micRequired, likedIds, matches, likePending, onLike, onReport,
 }: Props) {
   const { nickname, role, region, language, minMmr, maxMmr, sort, page } = search
   const [results, setResults] = useState<Player[]>([])
@@ -48,7 +49,7 @@ export default function DiscoveryPage({
     // Ждём паузу во вводе и игнорируем ответы для старых фильтров.
     const timer = window.setTimeout(async () => {
       try {
-        const result = await loadDiscovery(token, search)
+        const result = await loadDiscovery(token, search, () => active)
         if (!active) return
         setResults(result.players)
         setHasNext(result.hasNext)
@@ -149,7 +150,16 @@ export default function DiscoveryPage({
           </select>
           <ChevronDown />
         </label>
-        <button type="button" className="control justify-center" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
+        <label className="control">
+          <Mic />
+          <select aria-label="Микрофон" value={search.microphone} onChange={(event) => changeFilter('microphone', event.target.value)}>
+            <option value="">{micRequired ? 'С микрофоном' : 'Микрофон · Все'}</option>
+            {!micRequired && <option value="yes">С микрофоном</option>}
+            <option value="no" disabled={micRequired}>Без микрофона</option>
+          </select>
+          <ChevronDown />
+        </label>
+        <button type="button" className="control justify-center max-lg:col-span-2" onClick={resetFilters} title="Сбросить фильтры" aria-label="Сбросить фильтры">
           <RotateCcw />
           <span className="lg:hidden">Сбросить</span>
         </button>
@@ -157,7 +167,8 @@ export default function DiscoveryPage({
 
       {hasOldFilters && (
         <p className="mb-4 text-sm text-muted">
-          На поиск влияют старые настройки. Сохрани анкету ещё раз, чтобы их сбросить.
+          На поиск влияют старые настройки. {micRequired && 'Видны только игроки с микрофоном. '}
+          В «Моей анкете» отметь «Сбросить старые настройки поиска» и сохрани анкету.
         </p>
       )}
       {mmrError && (

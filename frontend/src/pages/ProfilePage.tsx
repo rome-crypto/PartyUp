@@ -5,7 +5,7 @@ import { steamLink, steamProfileError, steamProfileLink } from '../shared/steamP
 import type { ReactNode } from 'react'
 import RankMedal from '../shared/ui/RankMedal'
 import { ApiError } from '../shared/api/client'
-import { profileError, requestProfile, roleCodes } from '../features/profile/profile'
+import { hasSavedFilters, profileError, requestProfile, roleCodes } from '../features/profile/profile'
 import type { Profile } from '../features/profile/profile'
 
 type Props = {
@@ -82,14 +82,13 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
         play_style: readField('playStyle') || null,
         has_microphone: profile?.has_microphone === null && !micChanged ? null : data.has('hasMicrophone'),
         is_searching: data.has('looking'),
-        // Пустые фильтры поиска иначе используют старые настройки анкеты.
-        preferences: {
+        preferences: data.has('resetFilters') ? {
           mmr_min: null,
           mmr_max: null,
           preferred_region: null,
           preferred_language: null,
           mic_required: false,
-        },
+        } : undefined,
       })
       onSave(result)
       setSaved(true)
@@ -223,6 +222,12 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
           </label>
         </fieldset>
 
+        {hasSavedFilters(profile) && (
+          <label className="flex items-center gap-2 text-muted">
+            <input type="checkbox" name="resetFilters" disabled={saving} />
+            Сбросить старые настройки поиска
+          </label>
+        )}
         <button type="submit" className="primary" disabled={saving}>
           {saving ? 'Сохраняем…' : profile ? 'Сохранить анкету' : 'Создать анкету'}
         </button>

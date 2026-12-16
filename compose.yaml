@@ -1,0 +1,36 @@
+services:
+  db:
+    extends:
+      file: backend/compose.yaml
+      service: db
+    ports: !reset []
+
+  api:
+    extends:
+      file: backend/compose.yaml
+      service: api
+    ports: !reset []
+    environment:
+      FRONTEND_URL: http://127.0.0.1:8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+volumes:
+  postgres_data:

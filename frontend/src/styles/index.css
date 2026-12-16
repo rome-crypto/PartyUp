@@ -174,12 +174,6 @@
     @apply flex h-full flex-col transition-colors hover:border-zinc-600;
   }
 
-  .avatar {
-    @apply size-15 shrink-0 rounded-full ring-1 ring-inset ring-white/15;
-    background-image: url('/avatars.webp');
-    background-size: 300% 200%;
-  }
-
   .rank {
     @apply mt-1 flex flex-wrap items-center gap-x-2 text-[13px] font-medium text-muted;
   }
@@ -294,7 +288,7 @@
 }
 
 @media (width < 370px) {
-  .avatar, .medal {
+  .medal {
     width: 48px;
     height: 48px;
   }

@@ -65,7 +65,7 @@ export async function loadConnections(token: string) {
   return { ...likes, partners }
 }
 
-export const pageSize = 12
+const pageSize = 12
 export const initialSearch = {
   nickname: '', role: '', region: '', language: '', microphone: 'all', minMmr: '', maxMmr: '', sort: '', page: 1,
 }

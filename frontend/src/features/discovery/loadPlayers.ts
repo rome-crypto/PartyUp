@@ -80,11 +80,12 @@ export async function loadDiscovery(token: string, search: typeof initialSearch)
   if (search.maxMmr) params.set('mmr_max', search.maxMmr)
   params.set('has_microphone', search.microphone)
   params.set('sort', search.sort === 'low' ? 'mmr_asc' : search.sort === 'high' ? 'mmr_desc' : 'recent')
-  // API не возвращает общее число анкет. Лишняя запись показывает, есть ли следующая страница.
-  params.set('limit', String(pageSize + 1))
+  // API не возвращает общее число анкет. По 25-й записи узнаём, есть ли ещё две страницы.
+  params.set('limit', String(pageSize * 2 + 1))
   params.set('offset', String((search.page - 1) * pageSize))
 
   const profiles = await apiRequest<PublicProfile[]>('/discovery?' + params, { token })
   if (!profiles) throw new Error('Не удалось загрузить игроков.')
-  return { players: profiles.slice(0, pageSize).map(toPlayer), hasNext: profiles.length > pageSize }
+  const pagesAhead = Math.max(0, Math.ceil(profiles.length / pageSize) - 1)
+  return { players: profiles.slice(0, pageSize).map(toPlayer), pagesAhead }
 }

@@ -88,3 +88,56 @@ for (const width of [320, 768, 1440]) {
     await keyboardDialog(page, button(/Снять лайк/))
   })
 }
+
+test('Микрофон, страницы и старые настройки поиска', async ({ page }) => {
+  const profiles = Array.from({ length: 115 }, (_, i) => ({
+    ...player, id: String(i), nickname: 'Игрок ' + i,
+    has_microphone: i === 0 ? null : i >= 102,
+  }))
+  const profile = { ...responses['profiles/me'], preferences: { mmr_max: 0, mic_required: false } }
+  await page.route('**/api/v1/**', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const key = url.pathname.slice('/api/v1/'.length)
+    if (key === 'discovery') {
+      const offset = Number(url.searchParams.get('offset'))
+      const limit = Number(url.searchParams.get('limit'))
+      return route.fulfill({ json: profiles.slice(offset, offset + limit) })
+    }
+    if (key === 'profiles/me') {
+      if (request.method() === 'PUT') Object.assign(profile, request.postDataJSON())
+      return route.fulfill({ json: profile })
+    }
+    return route.fulfill({ json: responses[key] })
+  })
+  await page.goto('/')
+  await page.locator('[name=email]').fill('user@example.com')
+  await page.locator('[name=password]').fill('example-password')
+  await page.locator('[name=password]').press('Enter')
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Мои жалобы').waitFor()
+  await button('Поиск').click()
+  await expect(page.getByText(/На поиск влияют/)).toBeVisible()
+  await button('Моя анкета').click()
+  await page.locator('[name=bio]').fill('Новое описание')
+  await button('Сохранить анкету').click()
+  await expect(page.getByText('Анкета сохранена.')).toBeVisible()
+  expect(profile.preferences.mmr_max).toBe(0)
+  await page.getByLabel('Сбросить старые настройки поиска').check()
+  await button('Сохранить анкету').click()
+  await expect(page.getByText('Анкета сохранена.')).toBeVisible()
+  expect(profile.preferences.mmr_max).toBeNull()
+  await button('Поиск').click()
+  await expect(page.getByText(/На поиск влияют/)).toHaveCount(0)
+  const mic = page.getByRole('combobox', { name: 'Микрофон' })
+  const names = page.locator('article h3')
+  await mic.selectOption({ label: 'С микрофоном' })
+  await expect(names.first()).toHaveText('Игрок 102')
+  await expect(names).toHaveCount(12)
+  await button('Далее').click()
+  await expect(names).toHaveText(['Игрок 114'])
+  await mic.selectOption({ label: 'Без микрофона' })
+  await expect(names.first()).toHaveText('Игрок 1')
+  await button('Сбросить фильтры').click()
+  await expect(names.first()).toHaveText('Игрок 0')
+})

@@ -1,5 +1,7 @@
 # Фронтенд PartyUp
 
+[README проекта](../README.md) · [Интеграция с API](../docs/frontend-integration.md) · [Сквозные проверки](e2e/README.md)
+
 Эти инструкции дополняют [общие правила проекта](../AGENTS.md) и действуют в `frontend/`.
 
 ## Границы задачи

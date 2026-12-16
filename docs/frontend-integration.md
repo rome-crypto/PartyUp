@@ -1,5 +1,7 @@
 # Интеграция frontend и backend
 
+[Вики проекта](README.md) · [HTTP API](api.md) · [Проверки Playwright](../frontend/e2e/README.md)
+
 ## Контракт API
 
 Схема запущенного API: [Swagger UI](http://localhost:8000/docs) и [OpenAPI JSON](http://localhost:8000/openapi.json). Пути в таблице указаны относительно `/api/v1`.

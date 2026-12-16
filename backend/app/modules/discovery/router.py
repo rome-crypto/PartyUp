@@ -30,6 +30,7 @@ async def search_profiles(
     language: str | None = Query(default=None, max_length=16),
     mmr_min: int | None = Query(default=None, ge=0),
     mmr_max: int | None = Query(default=None, ge=0),
+    has_microphone: Literal["true", "false", "all"] | None = Query(default=None),
     sort: Literal["recent", "mmr_asc", "mmr_desc"] = Query(default="recent"),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -78,7 +79,11 @@ async def search_profiles(
             selectinload(PlayerProfile.preferred_roles), selectinload(PlayerProfile.preferences)
         )
     )
-    if preferences is not None and preferences.mic_required:
+    if has_microphone == "true":
+        query = query.where(PlayerProfile.has_microphone.is_(True))
+    elif has_microphone == "false":
+        query = query.where(PlayerProfile.has_microphone.is_(False))
+    elif has_microphone is None and preferences is not None and preferences.mic_required:
         query = query.where(PlayerProfile.has_microphone.is_(True))
     if nickname:
         query = query.where(PlayerProfile.nickname.ilike(f"%{nickname}%"))

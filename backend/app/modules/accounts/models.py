@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -34,6 +34,10 @@ class User(Base):
         nullable=False,
     )
 
+    # У аккаунтов до введения соглашения этих сведений нет.
+    birth_date: Mapped[date | None]
+    terms_version: Mapped[str | None] = mapped_column(String(32))
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     role: Mapped[str] = mapped_column(String(16), server_default="user")
 
     is_active: Mapped[bool] = mapped_column(

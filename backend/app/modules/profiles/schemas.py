@@ -21,9 +21,10 @@ class PreferencesUpdate(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     nickname: str | None = Field(default=None, min_length=1, max_length=40)
     avatar_url: str | None = Field(default=None, max_length=2048)
-    age: int | None = Field(default=None, ge=1, le=120)
     language: str | None = Field(default=None, max_length=16)
     play_style: str | None = Field(default=None, max_length=100)
     has_microphone: bool | None = None

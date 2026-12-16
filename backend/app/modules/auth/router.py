@@ -1,8 +1,9 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,7 @@ from app.core.security import (
 from app.db.session import get_db
 from app.modules.abuse.challenge import Proof, ProofRequired, require_proof
 from app.modules.abuse.services import check_window, enforce_rate_limit, lock_counter
+from app.modules.accounts.age import age_in_moscow
 from app.modules.accounts.models import TokenSession, User
 from app.modules.auth.dependencies import get_current_user
 
@@ -28,6 +30,32 @@ bearer = HTTPBearer(auto_error=False)
 class Credentials(BaseModel):
     email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$", max_length=320)
     password: str = Field(min_length=8, max_length=128)
+
+
+class Registration(Credentials):
+    password: str = Field(min_length=15, max_length=128)
+    birth_date: date
+    terms_version: Literal["1.0"]
+    terms_accepted: StrictBool
+
+    @field_validator("birth_date", mode="before")
+    @classmethod
+    def validate_birth_date(cls, value: object) -> date:
+        if not isinstance(value, str):
+            raise ValueError("Expected YYYY-MM-DD")
+        birthday = date.fromisoformat(value)
+        if birthday.isoformat() != value:
+            raise ValueError("Expected YYYY-MM-DD")
+        if not 18 <= age_in_moscow(birthday) <= 120:
+            raise ValueError("Age must be between 18 and 120")
+        return birthday
+
+    @field_validator("terms_accepted")
+    @classmethod
+    def require_consent(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Terms must be accepted")
+        return value
 
 
 class LoginCredentials(Credentials):
@@ -47,7 +75,7 @@ class TokenResponse(BaseModel):
     responses={409: {"description": "Email уже зарегистрирован"}},
 )
 async def register(
-    payload: Credentials,
+    payload: Registration,
     request: Request,
     session: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
@@ -62,7 +90,13 @@ async def register(
     email = str(payload.email).strip().lower()
     if await session.scalar(select(User.id).where(User.email == email)) is not None:
         raise HTTPException(status_code=409, detail="Email is already registered")
-    user = User(email=email, password_hash=hash_password(payload.password))
+    user = User(
+        email=email,
+        password_hash=hash_password(payload.password),
+        birth_date=payload.birth_date,
+        terms_version=payload.terms_version,
+        terms_accepted_at=datetime.now(UTC),
+    )
     session.add(user)
     try:
         await session.flush()

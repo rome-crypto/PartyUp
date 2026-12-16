@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -18,14 +17,13 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db.base import Base
-
-if TYPE_CHECKING:
-    from app.modules.accounts.models import User
-
+from app.modules.accounts.age import age_in_moscow
+from app.modules.accounts.models import User
 
 player_roles = Table(
     "player_roles",
@@ -63,7 +61,17 @@ class PlayerProfile(Base):
     )
     nickname: Mapped[str] = mapped_column(String(40), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(2048))
-    age: Mapped[int | None] = mapped_column(Integer)
+    legacy_age: Mapped[int | None] = mapped_column("age", Integer)
+    _birth_date = column_property(
+        select(User.birth_date).where(User.id == user_id).correlate_except(User).scalar_subquery()
+    )
+
+    @property
+    def age(self) -> int | None:
+        if self._birth_date is None:
+            return self.legacy_age
+        return age_in_moscow(self._birth_date)
+
     language: Mapped[str | None] = mapped_column(String(16))
     play_style: Mapped[str | None] = mapped_column(String(100))
     has_microphone: Mapped[bool | None] = mapped_column(Boolean)

@@ -312,12 +312,27 @@ def test_core_user_journey() -> None:
         )
         assert microphone_true.json() == []
         all_microphones_first_page = client.get(
-            "/api/v1/discovery?region=NA&language=Russian&has_microphone=all&limit=1",
+            "/api/v1/discovery",
             headers=headers_a,
+            params={
+                "region": "NA",
+                "language": "Russian",
+                "mmr_max": 15000,
+                "has_microphone": "all",
+                "limit": 1,
+            },
         )
         all_microphones_second_page = client.get(
-            "/api/v1/discovery?region=NA&language=Russian&has_microphone=all&limit=1&offset=1",
+            "/api/v1/discovery",
             headers=headers_a,
+            params={
+                "region": "NA",
+                "language": "Russian",
+                "mmr_max": 15000,
+                "has_microphone": "all",
+                "limit": 1,
+                "offset": 1,
+            },
         )
         paged_ids = [
             all_microphones_first_page.json()[0]["id"],

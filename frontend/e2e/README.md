@@ -31,6 +31,8 @@ docker exec partyup-e2e-db pg_isready -h 127.0.0.1 -U partyup -d partyup_e2e
 
 ## Запуск из frontend
 
+По умолчанию используется Chromium. Для установленного Chrome или Edge выполните `E2E_BROWSER=chrome npm run test:e2e` или `E2E_BROWSER=msedge npm run test:e2e`. Для Firefox сначала выполните `npx playwright install firefox`, затем `E2E_BROWSER=firefox npm run test:e2e`. Между запусками на одной базе учитывайте минутные лимиты входа и регистрации.
+
 ~~~bash
 npm run test:e2e
 ~~~

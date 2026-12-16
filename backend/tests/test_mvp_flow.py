@@ -285,6 +285,51 @@ def test_core_user_journey() -> None:
         assert search.status_code == 200
         assert [row["id"] for row in search.json()] == [profile_b_id]
 
+        assert (
+            client.put(
+                "/api/v1/profiles/me",
+                headers=headers_c,
+                json={"has_microphone": False},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.put(
+                "/api/v1/profiles/me",
+                headers=headers_d,
+                json={"has_microphone": None},
+            ).status_code
+            == 200
+        )
+        microphone_false = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&has_microphone=false",
+            headers=headers_a,
+        )
+        assert [row["id"] for row in microphone_false.json()] == [profile_c_id]
+        microphone_true = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&has_microphone=true",
+            headers=headers_a,
+        )
+        assert microphone_true.json() == []
+        all_microphones_first_page = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&has_microphone=all&limit=1",
+            headers=headers_a,
+        )
+        all_microphones_second_page = client.get(
+            "/api/v1/discovery?region=NA&language=Russian&has_microphone=all&limit=1&offset=1",
+            headers=headers_a,
+        )
+        paged_ids = [
+            all_microphones_first_page.json()[0]["id"],
+            all_microphones_second_page.json()[0]["id"],
+        ]
+        assert set(paged_ids) == {profile_c_id, profile_d_id}
+        assert paged_ids[0] != paged_ids[1]
+        invalid_microphone_filter = client.get(
+            "/api/v1/discovery?has_microphone=yes", headers=headers_a
+        )
+        assert invalid_microphone_filter.status_code == 422
+
         first_like = client.post(f"/api/v1/matches/likes/{profile_b_id}", headers=headers_a)
         assert first_like.status_code == 200
         assert first_like.json()["matched"] is False

@@ -5,16 +5,12 @@ import { authenticate } from '../features/auth/auth'
 import type { Session } from '../features/auth/auth'
 import { steamProfileError, steamProfileLink } from '../shared/steamProfile'
 
-const adminEmail = 'admin@partyup.test'
-const adminPassword = 'PartyUpDemo1'
-
 type Props = {
   onLogin: (session: Session, steamUrl: string) => void
   notice: string
-  onAdminLogin: () => void
 }
 
-export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
+export default function AuthPage({ onLogin, notice }: Props) {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [steamError, setSteamError] = useState('')
@@ -35,17 +31,6 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
     if (pending) return
     const form = event.currentTarget
     const data = new FormData(form)
-
-    if (import.meta.env.DEV && String(data.get('email')).trim().toLowerCase() === adminEmail) {
-      if (register) {
-        setError('Этот адрес занят тестовым администратором.')
-      } else if (data.get('password') === adminPassword) {
-        onAdminLogin()
-      } else {
-        setError('Неверный пароль администратора.')
-      }
-      return
-    }
 
     const steamUrl = String(data.get('steamUrl') ?? '').trim()
     if (register) {
@@ -89,15 +74,6 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
       <h1>{register ? 'Регистрация' : 'Вход'}</h1>
       {register && <p className="mt-3 text-sm text-muted">Ссылка Steam заполнится в анкете после регистрации.</p>}
       {notice && !error && <p role="status" className="mt-3 text-sm text-orange-300">{notice}</p>}
-
-      {import.meta.env.DEV && !register && (
-        <div className="mt-5 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm">
-          <p className="font-bold text-accent">Демо-вход администратора</p>
-          <p className="mt-1 flex flex-wrap justify-center gap-x-4">
-            <code>{adminEmail}</code> <code>{adminPassword}</code>
-          </p>
-        </div>
-      )}
 
       <form
         key={register ? 'register' : 'login'}

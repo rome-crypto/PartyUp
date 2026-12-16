@@ -70,6 +70,13 @@ export default function MyReports({ reports, blockedIds, names, onUnblock, onRef
               <p className="text-sm text-accent">{statuses[report.status] ?? report.status}</p>
               <p className="text-xs text-muted">{new Date(report.created_at).toLocaleString('ru-RU')}</p>
               <p className="whitespace-pre-wrap">{report.reason}</p>
+              {report.reply && (
+                <div className="space-y-2 rounded-lg bg-black/20 p-3">
+                  <strong>Ответ администратора</strong>
+                  {report.resolved_at && <p className="text-xs text-muted">{new Date(report.resolved_at).toLocaleString('ru-RU')}</p>}
+                  <p className="whitespace-pre-wrap">{report.reply}</p>
+                </div>
+              )}
             </li>
           ))}
         </ul>

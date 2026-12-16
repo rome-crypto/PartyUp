@@ -194,7 +194,7 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
             </label>
             <div role="status">
               Медаль
-              <div className="relative mt-2 flex min-h-11 items-center">
+              <div className="relative mt-2 flex min-h-16 items-center pr-16">
                 {validMmr ? <RankMedal mmr={rating} /> : <p className="text-sm text-muted">Укажи MMR</p>}
               </div>
             </div>

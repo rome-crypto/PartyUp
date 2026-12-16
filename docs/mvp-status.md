@@ -2,6 +2,10 @@
 
 16 декабря 2026 года
 
+На `main` (`e863527`, PR #53) прошли [Backend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49806134969), [Frontend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49806134993), [Compose](https://github.com/rome-crypto/PartyUp/actions/runs/49806134989), [Playwright](https://github.com/rome-crypto/PartyUp/actions/runs/49806134706).
+
+## История проверок до PR #53
+
 | Область | Статус | Подтверждение |
 | --- | --- | --- |
 | Backend в `main` | Сделано | Backend CI и Frontend CI прошли на `bad4749` после PR #48. В ветке `chore/backend-audit` локально прошли Ruff, 38 тестов, `pip check` и `alembic check` на PostgreSQL 17. |

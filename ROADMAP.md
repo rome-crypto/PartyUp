@@ -145,23 +145,24 @@
 - [x] [Compose на `fd58ec5`](https://github.com/rome-crypto/PartyUp/actions/runs/49800602538): Nginx, API, PostgreSQL, нагрузка и восстановление архива прошли в CI.
 - [ ] Подключить `render.yaml` к Render, проверить SPA, API, PostgreSQL и автодеплой после успешных проверок `main`.
 
-## 10. Документация и процесс команды — 7/7 (100%)
+## 10. Документация и процесс команды — 8/8 (100%)
 
 Основание: AGENTS.md, README.md, docs/, GLOSSARY.md, skills-lock.json.
 
 - [x] README описывает назначение, стек, запуск API и интерфейса, подключённого к серверу.
-- [x] В docs есть архитектура, модель данных, API, безопасность, разработка и подготовка frontend-интеграции.
-- [x] Существуют одиннадцать ADR и глоссарий предметной области; skills-lock фиксирует навыки разработки.
+- [x] В docs есть архитектура, модель данных, API, безопасность, разработка и интеграция frontend.
+- [x] Существуют десять ADR и глоссарий предметной области; skills-lock фиксирует навыки разработки.
 - [x] AGENTS.md теперь требует после каждой задачи обновлять статусы и проценты ROADMAP.md.
 - [x] ADR-0011 фиксирует политику скользящих окон и дополнительной проверки входа.
 - [x] В docs/mvp-status.md разделены результаты CI и локальные проверки API.
 - [x] В docs/development.md описаны обязанности трёх участников, review, ветки, CI и передача задачи.
+- [x] Обновлены README с обложкой и документация по коду `b211cd9`, проверены локальные ссылки и таблица маршрутов.
 
-## 11. Критерии готовности к защите — 4/5 (80%)
+## 11. Критерии готовности к защите — 5/5 (100%)
 
 Основание: функциональные требования, CI, backend/compose.yaml и пользовательский сценарий в README.md.
 
-- [ ] Подтвердить все четыре проверки после объединения с `main`. До слияния на `c2b2567` прошли [Backend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49803077885), [Frontend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49803078170), [Compose](https://github.com/rome-crypto/PartyUp/actions/runs/49803078040) и [Playwright](https://github.com/rome-crypto/PartyUp/actions/runs/49803078225).
+- [x] На `main` (`e863527`, PR #53) прошли [Backend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49806134969), [Frontend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49806134993), [Compose](https://github.com/rome-crypto/PartyUp/actions/runs/49806134989), [Playwright](https://github.com/rome-crypto/PartyUp/actions/runs/49806134706).
 - [x] В изолированном Compose проверены запуск API, миграции чистой PostgreSQL до `7e21c458db90` и `/api/v1/health`.
 - [x] Все три [теста Playwright](frontend/e2e/README.md) прошли локально и в [CI на `fd58ec5`](https://github.com/rome-crypto/PartyUp/actions/runs/49800602434) в Chrome, Firefox и Edge. Проверены сценарий двух игроков, модерация, конфликт Steam ID, удаление и повторная регистрация.
 - [x] Негативные сценарии доступа, блокировок, некорректного ввода, повторных запросов и abuse лимитов проходят автоматические проверки.
@@ -169,7 +170,7 @@
 
 ## Рекомендуемый порядок продолжения
 
-1. Проверить CI для текущего коммита и настроить размещение SPA, API и PostgreSQL.
+1. Настроить размещение SPA, API и PostgreSQL.
 2. Провести репетицию защиты с двумя аккаунтами в выбранном окружении.
 
 ## Перспективное развитие вне расчёта MVP
@@ -178,7 +179,7 @@
 - [ ] Политика хранения и очистка истёкших сессий, жалоб и счётчиков.
 - [x] Короткая нагрузочная проверка `ops/load.py`: локально 60 поисков в 4 потока, p95 124 мс, затем 429 с Retry-After.
 - [ ] Длительные нагрузочные испытания, анализ SQL-планов поиска и совпадений. После оптимизации `list_matches()` локально выполняет два SELECT для 0, 1, 10 и 100 совпадений.
-- [ ] Компонентные тесты интерфейса и автоматизация браузерных сценариев.
+- [ ] Компонентные тесты интерфейса и запуск `test:a11y` в CI.
 - [ ] Непривилегированный контейнер, разделение прав БД, TLS, readiness, ротация секретов и усиление CI.
 - [x] `ops/postgres.sh`: копирование и восстановление в новую PostgreSQL 18 проверены по версии миграции и числу пользователей.
 - [ ] Настроить регулярные копии вне сервера и сроки хранения.
@@ -190,6 +191,6 @@
 - [README проекта](README.md)
 - [Архитектура](docs/architecture.md), [модель данных](docs/data-model.md), [API](docs/api.md)
 - [Безопасность](docs/security.md), [разработка и CI](docs/development.md)
-- [Подготовка интеграции frontend](docs/frontend-integration.md), [статус MVP](docs/mvp-status.md)
+- [Интеграция frontend](docs/frontend-integration.md), [статус MVP](docs/mvp-status.md)
 - [ADR и wiki](docs/README.md), [глоссарий](GLOSSARY.md)
 - Реализация: backend/app/modules/, backend/app/core/, backend/app/db/, backend/migrations/versions/, backend/tests/, frontend/src/, .github/workflows/

@@ -2,7 +2,7 @@
 
 ## Общая схема
 
-PartyUp — модульный монолит. Backend API и frontend находятся в одном репозитории, но запускаются отдельно. Docker Compose из backend/compose.yaml запускает PostgreSQL и FastAPI; frontend поднимается dev-сервером Vite.
+PartyUp — модульный монолит. В [корневом Compose](../compose.yaml) Nginx отдаёт сборку React и проксирует `/api/` в FastAPI. Из браузера доступен только порт 8080. При [раздельном запуске](development.md) Vite обслуживает интерфейс на порту 5173, а `backend/compose.yaml` запускает FastAPI и PostgreSQL.
 
 ~~~mermaid
 flowchart LR
@@ -55,7 +55,7 @@ Pydantic проверяет входные и выходные данные. О�
 - Пароли хранятся в виде хешей Argon2id.
 - После регистрации или входа backend выдаёт JWT access token; PyJWT подписывает и проверяет его только с HS256 и обязательными claims `sub`, `jti`, `iat`, `exp`.
 - Идентификатор JWT-сессии сохраняется в token_sessions; выход отзывает текущую сессию.
-- Защищённые маршруты требуют заголовок Authorization: Bearer <token>.
+- Защищённые маршруты требуют заголовок `Authorization: Bearer <token>`.
 - Время жизни access token по умолчанию — 24 часа.
 - Настройки поиска и Steam ID доступны владельцу анкеты; публичные ответы discovery и профиля их не раскрывают. Steam ID становится видим мэтчу только после взаимного лайка.
 - CORS разрешает origin, заданный FRONTEND_URL.
@@ -67,4 +67,4 @@ Pydantic проверяет входные и выходные данные. О�
 
 - После совпадения игроки переходят в Steam для общения.
 - Подтверждение электронной почты и вход через Steam не реализованы.
-- Workflow frontend проверяет сборку TypeScript/Vite. [Сквозные тесты Playwright](../frontend/e2e/README.md) запускаются отдельно.
+- Workflow frontend проверяет сборку TypeScript/Vite. [Сквозные тесты Playwright](../frontend/e2e/README.md) запускаются в отдельном workflow `playwright.yml`.

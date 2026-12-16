@@ -8,6 +8,6 @@
 
 The API container applies Alembic migrations before starting. PostgreSQL is published only on the local loopback interface and is stored in the postgres_data Docker volume. To stop the services, run docker compose down; to remove the local database volume as well, use docker compose down -v.
 
-For local checks with Python 3.14, install the package with development dependencies using `pip install -e ".[dev]"`, then run `ruff check .`, `ruff format --check .`, and `pytest -v` from this directory.
+For local checks with Python 3.14, install the package with development dependencies using `pip install -e ".[dev]"`, configure a separate test database and `JWT_SECRET_KEY` as described in [the test setup](../docs/development.md#backend-проверки), then run `alembic upgrade head`, `ruff check .`, `ruff format --check .`, and `pytest -v` from this directory.
 
 `JWT_SECRET_KEY` is required in every mode (at least 32 characters). Never reuse a secret between environments.

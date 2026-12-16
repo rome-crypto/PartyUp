@@ -6,6 +6,8 @@
 - Python 3.14 — для локальных проверок backend.
 - Node.js 20.19+ (ветка 20.x) или 22.12+ — для frontend; версии указаны в frontend/package.json.
 
+Для запуска всего приложения через Nginx на порту 8080 используйте [корневой Compose](../README.md#быстрый-старт). Ниже описан режим разработки с отдельным Vite.
+
 ## Запуск backend через Docker Compose
 
 Compose-файл находится в backend/compose.yaml.
@@ -60,12 +62,13 @@ UPDATE users SET role = 'admin' WHERE id = '00000000-0000-0000-0000-000000000000
 
 ## Backend проверки
 
-Установите dev-зависимости и запустите PostgreSQL для тестового окружения. Затем из backend/ выполните:
+Создайте отдельную тестовую базу PostgreSQL. Задайте `DATABASE_URL` вида `postgresql+asyncpg://user:password@localhost:5433/partyup_test` и `JWT_SECRET_KEY`. В Windows установите `python -m pip install tzdata` для `Europe/Moscow`. Из `backend/` выполните:
 
 ~~~sh
 python -m pip install -e ".[dev]"
 ruff check .
 ruff format --check .
+alembic upgrade head
 pytest -v
 ~~~
 
@@ -87,8 +90,35 @@ Workflow-файлы находятся в .github/workflows/.
 | --- | --- |
 | backend-ci.yml | Python 3.14, PostgreSQL 17, Ruff lint/format, alembic upgrade head, pytest -v, Docker Compose health smoke check |
 | frontend-ci.yml | Node.js 22, npm ci, проверка типов TypeScript и production build |
+| compose.yml | Запуск всего проекта, нагрузка, резервная копия и восстановление PostgreSQL |
+| playwright.yml | Сквозные тесты в Chrome, Firefox и Edge на отдельной базе |
+| availability.yml | Ручная и периодическая проверка опубликованного сайта и API при заданном `PARTYUP_URL` |
 
-Frontend workflow проверяет сборку. Сквозные тесты запускаются отдельно командой `npm run test:e2e` из `frontend/`.
+Локально из `frontend/`: `npm run test:e2e` проверяет приложение с API, `npm run test:a11y` — интерфейс с подменёнными ответами. [Подготовка браузеров и базы](../frontend/e2e/README.md).
+
+## Эксплуатация
+
+Команды ниже выполняются из корня репозитория.
+
+### Демонстрация и мониторинг
+
+После слияния в `main` создайте в Render новый Blueprint из `render.yaml` и подключите репозиторий. Blueprint создаёт PostgreSQL и один веб-сервис для SPA и API. При старте применяются миграции. Последующие публикации из `main` запускаются после успешных проверок GitHub (`checksPass`).
+
+В GitHub → Settings → Secrets and variables → Actions → Variables задайте `PARTYUP_URL` — HTTPS-адрес сервиса без `/api`. Запустите Actions → Availability → Run workflow. После слияния в основную ветку проверка страницы и `/api/v1/health` также выполняется каждые полчаса. При ошибке падает workflow; уведомления настраиваются в GitHub Actions. Без переменной проверка пропускается.
+
+### Нагрузка и восстановление PostgreSQL
+
+Только на отдельном тестовом запуске Compose с обычными лимитами выполните `python ops/load.py`. Создаются две анкеты. Четыре потока выполняют 60 поисков и проверяют содержимое ответов, затем ожидается 429 с `Retry-After`. Скрипт выводит пропускную способность и p95. Для повторного запуска учитывайте минутный лимит регистрации.
+
+Для копирования нужны `pg_dump`, `pg_restore`, `psql` и `createdb` соответствующей версии, а также доступ к PostgreSQL. В Bash задайте `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE`; пароль храните в файле паролей PostgreSQL. Пример для отдельного экземпляра из инструкции Playwright:
+
+```bash
+export PGHOST=127.0.0.1 PGPORT=55429 PGUSER=partyup PGDATABASE=partyup_e2e
+archive=$(sh ops/postgres.sh backup "$HOME/partyup-backups")
+sh ops/postgres.sh restore "$archive" partyup_restored
+```
+
+Восстановление требует права создания баз и работает только для нового имени. После него сравните версию миграции и данные с исходной базой. Архив содержит данные пользователей, храните его вне репозитория. В CI проверка Compose создаёт и восстанавливает тестовый архив внутри временного контейнера.
 
 ## Git workflow
 

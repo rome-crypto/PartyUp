@@ -1,5 +1,7 @@
 # Архитектура
 
+[Вики проекта](README.md) · [ADR](adr/README.md) · [Модель данных](data-model.md)
+
 ## Общая схема
 
 PartyUp — модульный монолит. В [корневом Compose](../compose.yaml) Nginx отдаёт сборку React и проксирует `/api/` в FastAPI. Из браузера доступен только порт 8080. При [раздельном запуске](development.md) Vite обслуживает интерфейс на порту 5173, а `backend/compose.yaml` запускает FastAPI и PostgreSQL.

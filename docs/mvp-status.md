@@ -1,6 +1,14 @@
 # Статус MVP PartyUp
 
+[Вики проекта](README.md) · [Дорожная карта](../ROADMAP.md)
+
 16 декабря 2026 года
+
+На `main` (`068fd3a`, PR #62) успешны [Backend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49827040536), [Compose](https://github.com/rome-crypto/PartyUp/actions/runs/49827040448) и [Playwright](https://github.com/rome-crypto/PartyUp/actions/runs/49827040593). Frontend CI имеет фильтр путей; для фронтенда показателен [запуск на `3283665` (PR #60)](https://github.com/rome-crypto/PartyUp/actions/runs/49822056638). [PR #62](https://github.com/rome-crypto/PartyUp/pull/62) фиксирует ручную проверку Render. При подготовке защиты отдельно подтверждены ответы `200` от [страницы](https://partyup-demo.onrender.com/) и [health](https://partyup-demo.onrender.com/api/v1/health); идентификатор опубликованной сборки и проверка пары аккаунтов этим не подтверждены.
+
+На том же коде локально проверен корневой Compose с отдельным томом и свободным портом: статическая сборка и health ответили; через HTTP API прошли регистрация двух аккаунтов, создание анкет, поиск с фильтром, взаимные лайки, выдача Steam ID только в мэтче и снятие лайка. Это проверка API, а не ручная репетиция браузерного доклада.
+
+В [PR #63](https://github.com/rome-crypto/PartyUp/pull/63) Михаил отдельно отметил в ROADMAP завершение ручной репетиции с двумя аккаунтами. PR не уточняет окружение и не содержит записи прогона.
 
 На `main` (`e863527`, PR #53) прошли [Backend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49806134969), [Frontend CI](https://github.com/rome-crypto/PartyUp/actions/runs/49806134993), [Compose](https://github.com/rome-crypto/PartyUp/actions/runs/49806134989), [Playwright](https://github.com/rome-crypto/PartyUp/actions/runs/49806134706).
 

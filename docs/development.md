@@ -1,5 +1,7 @@
 # Разработка и эксплуатация
 
+[Вики проекта](README.md) · [Статус проверок](mvp-status.md) · [Инженерные соглашения](../AGENTS.md)
+
 ## Требования
 
 - Docker Engine и Docker Compose — для запуска PostgreSQL и API.
@@ -102,9 +104,9 @@ Workflow-файлы находятся в .github/workflows/.
 
 ### Демонстрация и мониторинг
 
-После слияния в `main` создайте в Render новый Blueprint из `render.yaml` и подключите репозиторий. Blueprint создаёт PostgreSQL и один веб-сервис для SPA и API. При старте применяются миграции. Последующие публикации из `main` запускаются после успешных проверок GitHub (`checksPass`).
+Демо опубликовано на [Render](https://partyup-demo.onrender.com/). [Blueprint](../render.yaml) описывает PostgreSQL 17 и один веб-сервис для SPA и API. [Стартовый скрипт](../deploy/start.sh) формирует строку подключения из переменной Render, применяет миграции и запускает Uvicorn. Настройка `autoDeployTrigger: checksPass` задаёт автоматический выпуск из `main` после проверок GitHub. [Зафиксированная приёмка](https://github.com/rome-crypto/PartyUp/pull/62) подтверждает работу опубликованного демо, а не срабатывание автодеплоя; для подтверждения последнего нужен журнал выпусков Render.
 
-В GitHub → Settings → Secrets and variables → Actions → Variables задайте `PARTYUP_URL` — HTTPS-адрес сервиса без `/api`. Запустите Actions → Availability → Run workflow. После слияния в основную ветку проверка страницы и `/api/v1/health` также выполняется каждые полчаса. При ошибке падает workflow; уведомления настраиваются в GitHub Actions. Без переменной проверка пропускается.
+В GitHub → Settings → Secrets and variables → Actions → Variables задайте `PARTYUP_URL` — HTTPS-адрес сервиса без `/api`. Запустите Actions → Availability → Run workflow. Расписание [workflow](../.github/workflows/availability.yml) — дважды в час; оно не зависит от слияния. При ошибке падает workflow; уведомления настраиваются в GitHub Actions. Без переменной проверка пропускается.
 
 ### Нагрузка и восстановление PostgreSQL
 

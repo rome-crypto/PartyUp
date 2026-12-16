@@ -1,0 +1,23 @@
+name: Compose
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Проверить запуск всего проекта
+        run: |
+          export POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          export JWT_SECRET_KEY=$(openssl rand -hex 32)
+          docker compose up --build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8080/ | grep 'id="root"'
+          curl -fsS http://127.0.0.1:8080/api/v1/health | jq -e '.status == "ok"'
+          python3 ops/load.py
+          docker compose cp ops/postgres.sh db:/tmp/postgres.sh
+          docker compose exec -T db sh -c 'export PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB"
+            archive=$(sh /tmp/postgres.sh backup /tmp) &&
+            sh /tmp/postgres.sh restore "$archive" restored &&
+            test "$(psql -d restored -Atc "SELECT count(*) FROM users")" = 2'

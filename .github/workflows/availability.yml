@@ -1,0 +1,23 @@
+name: Availability
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: vars.PARTYUP_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SITE: ${{ vars.PARTYUP_URL }}
+    steps:
+      - name: Проверить страницу и API
+        shell: bash
+        run: |
+          fetch() {
+            curl --proto '=https' -fsS --max-time 90 --retry 1 "${SITE%/}$1"
+          }
+          fetch / | grep 'id="root"'
+          fetch /api/v1/health | jq -e '.status == "ok"'

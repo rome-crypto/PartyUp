@@ -67,10 +67,10 @@ export async function loadConnections(token: string) {
 
 export const pageSize = 12
 export const initialSearch = {
-  nickname: '', role: '', region: '', language: '', microphone: '', minMmr: '', maxMmr: '', sort: '', page: 1,
+  nickname: '', role: '', region: '', language: '', microphone: 'all', minMmr: '', maxMmr: '', sort: '', page: 1,
 }
 
-export async function loadDiscovery(token: string, search: typeof initialSearch, isActive: () => boolean) {
+export async function loadDiscovery(token: string, search: typeof initialSearch) {
   const params = new URLSearchParams()
   if (search.nickname.trim()) params.set('nickname', search.nickname.trim())
   if (search.role) params.set('role', search.role)
@@ -78,31 +78,8 @@ export async function loadDiscovery(token: string, search: typeof initialSearch,
   if (search.language) params.set('language', search.language)
   if (search.minMmr) params.set('mmr_min', search.minMmr)
   if (search.maxMmr) params.set('mmr_max', search.maxMmr)
+  params.set('has_microphone', search.microphone)
   params.set('sort', search.sort === 'low' ? 'mmr_asc' : search.sort === 'high' ? 'mmr_desc' : 'recent')
-  // До поддержки фильтра в API (#54) набираем страницу из нескольких порций.
-  if (search.microphone) {
-    const start = (search.page - 1) * pageSize
-    const players: Player[] = []
-    let skipped = 0
-    params.set('limit', '100')
-    for (let offset = 0; isActive(); offset += 100) {
-      params.set('offset', String(offset))
-      const batch = await apiRequest<PublicProfile[]>('/discovery?' + params, { token })
-      if (!batch) throw new Error('Не удалось загрузить игроков.')
-      for (const profile of batch) {
-        if (profile.has_microphone !== (search.microphone === 'yes')) continue
-        if (skipped < start) {
-          skipped++
-          continue
-        }
-        if (players.length === pageSize) return { players, hasNext: true }
-        players.push(toPlayer(profile))
-      }
-      if (batch.length < 100) break
-    }
-    return { players, hasNext: false }
-  }
-
   // API не возвращает общее число анкет. Лишняя запись показывает, есть ли следующая страница.
   params.set('limit', String(pageSize + 1))
   params.set('offset', String((search.page - 1) * pageSize))

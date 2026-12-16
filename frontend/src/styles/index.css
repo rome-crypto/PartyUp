@@ -124,7 +124,7 @@
   }
 
   .control input, .control select {
-    @apply h-full w-full min-w-0 appearance-none truncate rounded-[inherit] bg-transparent pr-9 pl-11 outline-none placeholder:text-muted;
+    @apply h-full w-full min-w-0 appearance-none truncate rounded-[inherit] bg-transparent pr-9 pl-11 placeholder:text-muted;
   }
 
   .control input {
@@ -170,6 +170,7 @@
   }
 
   .player-card {
+    container-type: inline-size;
     @apply flex h-full flex-col transition-colors hover:border-zinc-600;
   }
 
@@ -214,7 +215,7 @@
 
   .field {
     @apply mt-2 block w-full min-w-0 rounded-[10px] border border-zinc-700 bg-[#111216] px-3 py-3
-      font-medium text-zinc-100 placeholder:text-zinc-500 hover:border-zinc-500 focus:border-accent focus:outline-none;
+      font-medium text-zinc-100 placeholder:text-muted hover:border-zinc-500 focus:border-accent;
   }
 }
 
@@ -262,7 +263,7 @@
 
   .banner {
     background-image:
-      linear-gradient(90deg, #121417f5, #121417a6 44%, transparent 90%),
+      linear-gradient(90deg, #121417f5, #121417d9 48%, #12141744 90%),
       url('/juggernaut.webp');
     background-position: center, 50% center;
   }
@@ -277,6 +278,21 @@
   }
 }
 
+@container (width < 340px) {
+  .player-card header {
+    align-items: flex-start;
+    min-height: 100px;
+    padding-right: 0;
+  }
+
+  .player-card .medal {
+    inset: 52px auto auto 0;
+    width: 48px;
+    height: 48px;
+    translate: none;
+  }
+}
+
 @media (width < 370px) {
   .avatar, .medal {
     width: 48px;
@@ -285,7 +301,6 @@
 
   .player-card header {
     gap: 8px;
-    padding-right: 48px;
   }
 
   .player-card h3 {

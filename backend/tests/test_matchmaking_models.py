@@ -1,7 +1,6 @@
 from sqlalchemy.orm import configure_mappers
 
 from app.db.base import Base
-from app.modules.accounts.models import User  # noqa: F401  # noqa: F401
 from app.modules.profiles.models import (
     GameRole,
     PlayerMatch,

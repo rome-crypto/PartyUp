@@ -156,10 +156,10 @@ export default function AuthPage({ onLogin, notice }: Props) {
               />
             </label>
             <div className="flex items-start gap-2 text-sm">
-              <input className="mt-1" type="checkbox" name="terms" id="terms" required disabled={pending} />
+              <input className="mt-1" type="checkbox" name="terms" id="terms" aria-labelledby="accept terms-link" required disabled={pending} />
               <div>
-                <label htmlFor="terms">Принимаю </label>
-                <a className="text-accent underline" href={`/terms-${termsVersion}.html`} target="_blank" rel="noopener noreferrer">
+                <label id="accept" htmlFor="terms">Принимаю </label>
+                <a id="terms-link" className="text-accent underline" href={`/terms-${termsVersion}.html`} target="_blank" rel="noopener noreferrer">
                   пользовательское соглашение (версия {termsVersion})
                 </a>
               </div>

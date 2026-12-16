@@ -37,7 +37,11 @@ async function createProfile(page: Page, user: ReturnType<typeof player>) {
   await page.locator('[name=nickname]').fill(user.name)
   await page.locator('[name=region]').selectOption('СНГ')
   await page.locator('[name=language]').selectOption('Русский')
-  await page.locator('[name=mmr]').fill('3200')
+  await expect(page.getByText('Кого ищу')).toHaveCount(0)
+  const mmr = page.locator('[name=mmr]')
+  await mmr.fill('15001')
+  await expect(page.locator('[name=mmr]:invalid')).toHaveCount(1)
+  await mmr.fill('15000')
   await page.getByLabel('Мид', { exact: true }).check()
   await expect(page.locator('[name=steamUrl]')).toHaveValue(user.steam)
   await button(page, 'Создать анкету').click()
@@ -45,12 +49,16 @@ async function createProfile(page: Page, user: ReturnType<typeof player>) {
 
   await page.reload()
   await expect(page.locator('[name=nickname]')).toHaveValue(user.name)
-  await expect(page.locator('[name=mmr]')).toHaveValue('3200')
+  await expect(page.locator('[name=mmr]')).toHaveValue('15000')
   await expect(page.locator('[name=age], [name=birthDate]')).toHaveCount(0)
 }
 
 async function findPlayer(page: Page, name: string) {
   await button(page, 'Поиск').click()
+  const maxMmr = page.getByLabel('Максимальный MMR')
+  await maxMmr.fill('15001')
+  await expect(page.getByText('MMR не может превышать 15 000.')).toBeVisible()
+  await maxMmr.fill('15000')
   const search = page.waitForResponse((response) => {
     const url = new URL(response.url())
     return url.pathname.endsWith('/discovery') && url.searchParams.get('nickname') === name

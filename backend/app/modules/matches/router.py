@@ -191,39 +191,39 @@ async def list_matches(
     session: AsyncSession = Depends(get_db),
 ) -> list[MatchView]:
     profile = await _my_profile(session, user.id)
-    matches = (
-        await session.scalars(
-            select(PlayerMatch)
-            .where(
-                or_(
-                    PlayerMatch.profile_low_id == profile.id,
-                    PlayerMatch.profile_high_id == profile.id,
-                )
+    partner = or_(
+        (PlayerMatch.profile_low_id == profile.id)
+        & (PlayerMatch.profile_high_id == PlayerProfile.id),
+        (PlayerMatch.profile_high_id == profile.id)
+        & (PlayerMatch.profile_low_id == PlayerProfile.id),
+    )
+    query = (
+        select(
+            PlayerMatch.id,
+            PlayerMatch.created_at,
+            PlayerProfile.id.label("partner_profile_id"),
+            PlayerProfile.nickname.label("partner_nickname"),
+            PlayerProfile.steam_id.label("partner_steam_id"),
+        )
+        .join_from(PlayerMatch, PlayerProfile, partner)
+        .where(PlayerProfile.available(), ~_blocked_pair(profile.id))
+        .order_by(PlayerMatch.created_at.desc())
+    )
+    rows = await session.execute(query)
+    return [MatchView(**row) for row in rows.mappings()]
+
+
+def _blocked_pair(profile_id: UUID):
+    return exists(
+        select(PlayerBlock.id).where(
+            or_(
+                (PlayerBlock.blocker_profile_id == profile_id)
+                & (PlayerBlock.blocked_profile_id == PlayerProfile.id),
+                (PlayerBlock.blocker_profile_id == PlayerProfile.id)
+                & (PlayerBlock.blocked_profile_id == profile_id),
             )
-            .order_by(PlayerMatch.created_at.desc())
         )
-    ).all()
-    result: list[MatchView] = []
-    for match in matches:
-        partner_id = (
-            match.profile_high_id if match.profile_low_id == profile.id else match.profile_low_id
-        )
-        if await _blocked(session, profile.id, partner_id):
-            continue
-        partner = await session.scalar(
-            select(PlayerProfile).where(PlayerProfile.id == partner_id, PlayerProfile.available())
-        )
-        if partner is not None:
-            result.append(
-                MatchView(
-                    id=match.id,
-                    created_at=match.created_at,
-                    partner_profile_id=partner.id,
-                    partner_nickname=partner.nickname,
-                    partner_steam_id=partner.steam_id,
-                )
-            )
-    return result
+    ).correlate(PlayerProfile)
 
 
 @router.get("/likes", response_model=LikesRead)
@@ -234,16 +234,7 @@ async def list_pending_likes(
     session: AsyncSession = Depends(get_db),
 ) -> LikesRead:
     profile = await _my_profile(session, user.id)
-    blocked_pair = exists(
-        select(PlayerBlock.id).where(
-            or_(
-                (PlayerBlock.blocker_profile_id == profile.id)
-                & (PlayerBlock.blocked_profile_id == PlayerProfile.id),
-                (PlayerBlock.blocker_profile_id == PlayerProfile.id)
-                & (PlayerBlock.blocked_profile_id == profile.id),
-            )
-        )
-    ).correlate(PlayerProfile)
+    blocked_pair = _blocked_pair(profile.id)
     incoming_reverse = exists(
         select(PlayerLike.id).where(
             PlayerLike.from_profile_id == profile.id,

@@ -43,7 +43,7 @@ export default function PlayerCard({ player, liked, showMatch, steamUrl, likePen
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="min-w-0 text-xl font-extrabold tracking-tight wrap-anywhere">{player.nickname}</h3>
-            <span role="img" aria-label={micLabel} title={micLabel} className={player.hasMicrophone ? 'text-accent' : 'text-muted'}>
+            <span role="img" aria-label={micLabel} title={micLabel} className={player.hasMicrophone ? 'shrink-0 text-accent' : 'shrink-0 text-muted'}>
               <MicIcon size={16} />
             </span>
             {steamUrl && (

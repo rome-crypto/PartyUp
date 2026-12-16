@@ -27,7 +27,7 @@ class ProfileUpdate(BaseModel):
     language: str | None = Field(default=None, max_length=16)
     play_style: str | None = Field(default=None, max_length=100)
     has_microphone: bool | None = None
-    steam_id: str | None = Field(default=None, max_length=32)
+    steam_id: str | None = Field(default=None, min_length=1, max_length=32, pattern=r"^[^\s/]+$")
     mmr: int | None = Field(default=None, ge=0)
     rank: str | None = Field(default=None, max_length=32)
     region: str | None = Field(default=None, max_length=32)
@@ -45,7 +45,7 @@ class ProfileUpdate(BaseModel):
 
     @model_validator(mode="after")
     def reject_null_non_nullable_fields(self) -> ProfileUpdate:
-        for field in ("nickname", "is_searching"):
+        for field in ("nickname", "is_searching", "steam_id"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null")
         return self

@@ -331,7 +331,7 @@ function PlayerApp({ onDeleted, token, onExpired, steamUrl, onLogout, pending }:
           search={search}
           onSearch={setSearch}
           onExpired={onExpired}
-          micRequired={profile?.preferences?.mic_required ?? false}
+          hasOldFilters={Object.values(profile?.preferences ?? {}).some(Boolean)}
           likedIds={likedIds}
           matches={matches}
           likePending={likePending}

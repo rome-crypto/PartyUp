@@ -87,7 +87,6 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
         nickname,
         avatar_url: readField('avatar') || null,
         steam_id: steamId,
-        age: numberField('age'),
         region: readField('region'),
         bio: readField('bio') || null,
         mmr: rating,
@@ -157,8 +156,8 @@ export default function ProfilePage({ profile, token, steamUrl, onExpired, onSav
               <input name="avatar" type="url" className="field" defaultValue={profile?.avatar_url ?? ''} maxLength={2048} />
             </label>
             <label>
-              Возраст (необязательно)
-              <input name="age" type="number" min={1} max={120} className="field" defaultValue={profile?.age ?? ''} />
+              Возраст
+              <input className="field" value={profile?.age ?? 'По дате рождения'} readOnly />
             </label>
             <label className="min-w-0 sm:col-span-2">
               Ссылка на Steam

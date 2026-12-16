@@ -1,6 +1,12 @@
 import { ApiError, apiRequest } from '../../shared/api/client'
 
-type Credentials = { email: string; password: string }
+type Credentials = {
+  email: string
+  password: string
+  birth_date?: string
+  terms_version?: string
+  terms_accepted?: boolean
+}
 type Token = { access_token: string; expires_in: number }
 type Challenge = { code: string; challenge: string; expires: number; bits: number }
 

@@ -66,11 +66,19 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
       const session = await authenticate({
         email: String(data.get('email')).trim(),
         password: String(data.get('password')),
+        ...(register && {
+          birth_date: String(data.get('birthDate')),
+          terms_version: '1.0',
+          terms_accepted: data.has('terms'),
+        }),
       }, register)
       onLogin(session, steamUrl)
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setError('Неверная почта или пароль.')
+      } else if (register && error instanceof ApiError && Array.isArray(error.detail)
+        && error.detail.some((field) => field.loc?.includes('birth_date'))) {
+        setError('Проверь дату рождения. Возраст должен быть от 18 до 120 лет.')
       } else if (error instanceof ApiError && error.status === 409) {
         setError('Эта почта уже зарегистрирована.')
       } else if (error instanceof ApiError && error.retryAfter) {
@@ -116,7 +124,7 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
             name="password"
             type="password" maxLength={128} disabled={pending}
             autoComplete={register ? 'new-password' : 'current-password'}
-            minLength={8}
+            minLength={register ? 15 : 8}
             aria-describedby={register ? 'password-hint' : undefined}
             className="field"
             required
@@ -125,7 +133,7 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
 
         {register && (
           <>
-            <p id="password-hint" className="-mt-2 text-sm text-muted">Минимум 8 символов.</p>
+            <p id="password-hint" className="-mt-2 text-sm text-muted">От 15 до 128 символов.</p>
             <label className="block">
               Повтори пароль
               <input
@@ -149,6 +157,20 @@ export default function AuthPage({ onLogin, onAdminLogin, notice }: Props) {
                 className="field"
                 required
               />
+            </label>
+            <label className="block">
+              Дата рождения (18+)
+              <input name="birthDate" type="date" autoComplete="bday" disabled={pending} className="field" required />
+            </label>
+            <details className="text-sm text-muted">
+              <summary className="cursor-pointer">Соглашение PartyUp 1.0</summary>
+              Сервис для игроков от 18 лет. Указывай достоверные данные и только свой Steam.
+              Дату рождения изменить нельзя. За нарушения, включая чужой Steam ID,
+              администратор может временно заблокировать аккаунт.
+              Удаление аккаунта безвозвратно удаляет анкету, лайки, мэтчи, сообщения и связанные жалобы.
+            </details>
+            <label className="block">
+              <input type="checkbox" name="terms" disabled={pending} required /> Принимаю соглашение PartyUp 1.0
             </label>
           </>
         )}

@@ -21,7 +21,6 @@ type ProfileFields = {
   nickname: string
   avatar_url: string | null
   steam_id: string | null
-  age: number | null
   region: string | null
   bio: string | null
   mmr: number | null
@@ -33,6 +32,7 @@ type ProfileFields = {
 }
 
 export type Profile = ProfileFields & {
+  age: number | null
   preferred_roles: { code: string; name: string }[]
 }
 

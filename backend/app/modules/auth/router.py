@@ -68,6 +68,19 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
+async def _create_session(session: AsyncSession, user: User) -> TokenResponse:
+    token_session = TokenSession(
+        user_id=user.id,
+        expires_at=datetime.now(UTC) + timedelta(minutes=settings.access_token_minutes),
+    )
+    session.add(token_session)
+    await session.commit()
+    return TokenResponse(
+        access_token=create_access_token(user.id, token_session.jti, token_session.expires_at),
+        expires_in=settings.access_token_minutes * 60,
+    )
+
+
 @router.post(
     "/register",
     response_model=TokenResponse,
@@ -92,7 +105,7 @@ async def register(
         raise HTTPException(status_code=409, detail="Email is already registered")
     user = User(
         email=email,
-        password_hash=hash_password(payload.password),
+        password_hash=await run_in_threadpool(hash_password, payload.password),
         birth_date=payload.birth_date,
         terms_version=payload.terms_version,
         terms_accepted_at=datetime.now(UTC),
@@ -100,20 +113,10 @@ async def register(
     session.add(user)
     try:
         await session.flush()
-        token_session = TokenSession(
-            user_id=user.id,
-            expires_at=datetime.now(UTC) + timedelta(minutes=settings.access_token_minutes),
-        )
-        session.add(token_session)
-        await session.commit()
+        return await _create_session(session, user)
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(status_code=409, detail="Email is already registered") from exc
-    await session.refresh(user)
-    return TokenResponse(
-        access_token=create_access_token(user.id, token_session.jti, token_session.expires_at),
-        expires_in=settings.access_token_minutes * 60,
-    )
 
 
 _dummy_hash = hash_password("invalid-account-placeholder")
@@ -173,16 +176,7 @@ async def login(
     await session.delete(risk)
     if not pair.attempts:
         await session.delete(pair)
-    token_session = TokenSession(
-        user_id=user.id,
-        expires_at=datetime.now(UTC) + timedelta(minutes=settings.access_token_minutes),
-    )
-    session.add(token_session)
-    await session.commit()
-    return TokenResponse(
-        access_token=create_access_token(user.id, token_session.jti, token_session.expires_at),
-        expires_in=settings.access_token_minutes * 60,
-    )
+    return await _create_session(session, user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

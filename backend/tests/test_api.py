@@ -7,6 +7,18 @@ from app.main import app
 client = TestClient(app)
 
 
+def test_validation_errors_hide_password_and_request_body() -> None:
+    with TestClient(app) as api:
+        for route in ("register", "login"):
+            payload = {"email": "test@example.org", "password": "tiny123"}
+            response = api.post(f"/api/v1/auth/{route}", json=payload)
+            assert response.status_code == 422
+            assert payload["password"] not in response.text
+            errors = response.json()["detail"]
+            assert any(error["loc"] == ["body", "password"] for error in errors)
+            assert all(error["type"] and error["msg"] for error in errors)
+
+
 def test_root() -> None:
     with TestClient(app) as root_client:
         response = root_client.get("/")

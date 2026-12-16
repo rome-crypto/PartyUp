@@ -7,7 +7,7 @@ PartyUp — модульный монолит. Backend API и frontend нахо�
 ~~~mermaid
 flowchart LR
     Browser[Браузер]
-    SPA[React SPA<br/>демо-данные и состояние страницы]
+    SPA[React SPA]
     API[FastAPI<br/>/api/v1]
     Modules[Модули API<br/>auth, profiles, discovery,<br/>matches, moderation, accounts]
     ORM[SQLAlchemy 2.x async]
@@ -15,20 +15,20 @@ flowchart LR
     Migrations[Alembic migrations]
 
     Browser --> SPA
-    SPA -. "интеграция с API пока не подключена" .-> API
+    SPA -->|HTTP/JSON| API
     API --> Modules
     Modules --> ORM
     ORM --> DB
     Migrations --> DB
 ~~~
 
-Пунктирная линия важна: frontend ещё не выполняет запросы к backend. Backend API можно проверять отдельно через Swagger.
+Интерфейс работает с [HTTP API](api.md). Отдельно проверить API можно через Swagger на `/docs`.
 
 ## Backend
 
 Точка сборки приложения — backend/app/main.py. Она создаёт FastAPI, настраивает CORS для origin из FRONTEND_URL и подключает версионированный маршрутизатор /api/v1.
 
-backend/app/api/v1/router.py подключает функциональные модули:
+Маршруты подключаются в `backend/app/api/v1/router.py`. Модуль `abuse` применяется через middleware и вызовы из обработчиков.
 
 | Модуль | Ответственность |
 | --- | --- |
@@ -38,9 +38,9 @@ backend/app/api/v1/router.py подключает функциональные �
 | profiles | Создание, редактирование и просмотр анкет и игровых предпочтений |
 | discovery | Поиск анкет с фильтрами и пагинацией |
 | matches | Лайки и список взаимных совпадений |
-| moderation | Блокировки и жалобы |
+| moderation | Личные блокировки, жалобы, решения администратора и временные ограничения |
 
-Каждый модуль содержит FastAPI-маршруты; входные и выходные данные валидируются Pydantic. Маршруты получают асинхронную SQLAlchemy-сессию и текущего пользователя через FastAPI dependencies. В текущем backend отдельные сервисный и repository слои не выделены: прикладная логика находится в модулях маршрутов.
+Pydantic проверяет входные и выходные данные. Обработчики получают асинхронную SQLAlchemy-сессию и текущего пользователя через зависимости FastAPI. Основная прикладная логика находится в модулях маршрутов.
 
 ## Доступ к данным и миграции
 
@@ -66,6 +66,5 @@ backend/app/api/v1/router.py подключает функциональные �
 ## Границы и текущие ограничения
 
 - После совпадения игроки переходят в Steam для общения.
-- Frontend хранит демонстрационные данные отдельно и пока не использует API.
 - Подтверждение электронной почты и вход через Steam не реализованы.
-- Workflow frontend проверяет сборку TypeScript/Vite; frontend-тестов в текущем package.json нет.
+- Workflow frontend проверяет сборку TypeScript/Vite. [Сквозные тесты Playwright](../frontend/e2e/README.md) запускаются отдельно.

@@ -202,23 +202,6 @@ class PlayerMatch(Base):
     )
 
 
-class ChatMessage(Base):
-    __tablename__ = "chat_messages"
-    __table_args__ = (Index("ix_chat_messages_match_created_id", "match_id", "created_at", "id"),)
-
-    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
-    match_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("player_matches.id", ondelete="CASCADE"), nullable=False
-    )
-    sender_profile_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("player_profiles.id", ondelete="CASCADE"), nullable=False
-    )
-    body: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-
-
 class PlayerBlock(Base):
     __tablename__ = "player_blocks"
     __table_args__ = (

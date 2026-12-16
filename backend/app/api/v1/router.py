@@ -3,7 +3,6 @@ from pydantic import BaseModel
 
 from app.modules.accounts.router import router as accounts_router
 from app.modules.auth.router import router as auth_router
-from app.modules.chat.router import router as chat_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.matches.router import router as matches_router
 from app.modules.moderation.router import router as moderation_router
@@ -23,7 +22,6 @@ for module in (
     profiles_router,
     discovery_router,
     matches_router,
-    chat_router,
     moderation_router,
 ):
     router.include_router(
